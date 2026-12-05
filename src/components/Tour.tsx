@@ -1,6 +1,14 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 
-const STEPS = [
+const PHONE_STEPS = [
+  { sel: '.topbar', title: 'Bring in your footage', body: 'Tap Media, then + Import to add videos, photos or audio. Tap + on a clip to put it in a window at the playhead.' },
+  { sel: '.stage-tools', title: 'Add things at the playhead', body: 'Notes, cursor moves and clicks, and camera keyframes all start where the playhead is.' },
+  { sel: '.stage-box', title: 'Arrange the desktop', body: 'Tap a window to select it and drag it into place. Tap Edit to change its look, entrance and exit, or have the cursor drag it.' },
+  { sel: '.timeline', title: 'Time it on the timeline', body: 'Drag blocks to move them and their edges to trim. The ✂ ⇆ ⏱ tools cut, slip and retime. Drag the line above the timeline to resize it.' },
+  { sel: '.topbar .primary', title: 'Render', body: 'Render makes an MP4 right on your phone. When it finishes, tap Save video to keep it in Photos.' },
+]
+
+const DESKTOP_STEPS = [
   { sel: '.panel.left', title: 'Bring in your footage', body: 'Drop videos, images or audio here, or click + Import. Double-click a clip, or drag it onto the stage, to put it in a window.' },
   { sel: '.stage-tools', title: 'Add things at the playhead', body: 'Sticky notes, cursor moves and clicks, and camera keyframes all start where the playhead is.' },
   { sel: '.stage-box', title: 'Arrange the desktop', body: 'Click a window to select it and drag it into place. When a cursor move or drag is selected, drag the orange ring to set where it goes.' },
@@ -18,6 +26,7 @@ export function tourDone() {
 export default function Tour({ onClose }: { onClose(): void }) {
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
+  const STEPS = window.matchMedia('(max-width: 820px)').matches ? PHONE_STEPS : DESKTOP_STEPS
   const step = STEPS[i]
 
   useLayoutEffect(() => {

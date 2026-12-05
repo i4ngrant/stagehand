@@ -12,6 +12,18 @@ Download `Stagehand-Setup-x.y.z.exe` from the [latest release](../../releases/la
 
 Windows may show a SmartScreen warning because the installer isn't code-signed: click **More info → Run anyway**.
 
+## On iPhone (web app)
+
+The same editor runs in Safari as a web app with a phone layout: the stage on top, a compact timeline below, and **Media** and **Edit** panels that slide up. Videos render to MP4 on the phone itself, and **Save video** puts them in Photos or Files. Voice over and subtitles work; **Speak** is desktop-only (it uses Windows' voices).
+
+To get it on your phone, host the `dist-web` folder on any HTTPS host. For example, with Cloudflare Pages (free):
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git**, pick this repo.
+2. Build command: `npm run build:web` · Output directory: `dist-web` · add the environment variable `ELECTRON_SKIP_BINARY_DOWNLOAD` = `1`.
+3. Open the site in Safari, tap **Share → Add to Home Screen**.
+
+Every push to `main` then updates the phone app. Media you import on the phone stays in that browser's storage; a `.stagehand` project opened on another device needs its media imported again.
+
 ## Develop
 
 Needs Node.js 20 or newer.
@@ -21,6 +33,8 @@ npm install
 npm run dev        # live-reloading app
 npm test           # unit tests
 npm run dist       # build release/Stagehand-Setup-x.y.z.exe (on Windows)
+npm run build:web  # build the phone/web version into dist-web/
+npx vite           # then open /tests/web/selftest.html to test in-browser MP4 export
 ```
 
 To publish a release, bump `version` in `package.json`, then push a tag: `git tag v0.2.0 && git push --tags`. GitHub Actions builds the installer and attaches it to a GitHub Release.

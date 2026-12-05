@@ -204,9 +204,14 @@ html.web input, html.web textarea { -webkit-user-select: text; user-select: text
   .mobile-only { display: inline-flex; }
   :root { font-size: 13.5px; }
   .app { height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
-  .topbar { flex-wrap: wrap; gap: 6px; padding: max(6px, env(safe-area-inset-top)) 8px 6px; }
+  .topbar { gap: 5px; padding: max(6px, env(safe-area-inset-top)) 6px 6px; }
+  .topbar .spacer, .desktop-only { display: none !important; }
+  .topbar .group { gap: 2px; }
+  .timeline-tools, .stage-tools { scrollbar-width: none; }
+  .timeline-tools::-webkit-scrollbar, .stage-tools::-webkit-scrollbar { display: none; }
   .topbar .project-name, .topbar .save-state, .topbar .small { display: none; }
-  .topbar button { padding: 6px 10px; }
+  .topbar button { padding: 6px 8px; }
+  .topbar button.icon { width: 26px; }
   .brand { font-size: 0; gap: 0; }
   .brand .logo { font-size: 18px; }
   .workspace { grid-template-columns: 1fr; }

@@ -32,7 +32,7 @@ export default function TopBar(p: Props) {
         <button className="icon" title="Redo (Ctrl+Y)" disabled={!p.canRedo} onClick={p.onRedo}>↷</button>
       </div>
       <div className="group">
-        <button onClick={p.onNew} title="New project (Ctrl+N)">New</button>
+        <button className="desktop-only" onClick={p.onNew} title="New project (Ctrl+N)">New</button>
         <button onClick={p.onOpen} title="Open project (Ctrl+O)">Open</button>
         <button onClick={p.onSave} title="Save (Ctrl+S, Ctrl+Shift+S to save as)">Save</button>
       </div>
@@ -41,7 +41,7 @@ export default function TopBar(p: Props) {
       <span className="muted small">{preset ? preset.label : `Custom ${width}×${height}`}</span>
       <button className={`mobile-only${p.sheet === 'media' ? ' on' : ''}`} onClick={() => p.setSheet(p.sheet === 'media' ? null : 'media')}>Media</button>
       <button className={`mobile-only${p.sheet === 'inspect' ? ' on' : ''}`} onClick={() => p.setSheet(p.sheet === 'inspect' ? null : 'inspect')}>Edit</button>
-      <button className="icon" title="Shortcuts and tour (?)" onClick={p.onHelp}>?</button>
+      <button className="icon desktop-only" title="Shortcuts and tour (?)" onClick={p.onHelp}>?</button>
       <button className="primary" onClick={p.onRender} title="Render to MP4">Render</button>
     </header>
   )
