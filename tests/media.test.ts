@@ -36,3 +36,13 @@ describe('ffmpeg arguments', () => {
     expect(args).not.toContain('-filter_complex')
   })
 })
+
+describe('atempo', async () => {
+  const { atempo } = await import('../electron/media')
+  it('chains stages outside 0.5–2', () => {
+    expect(atempo(1)).toBe('')
+    expect(atempo(1.5)).toBe(',atempo=1.5')
+    expect(atempo(4)).toBe(',atempo=2,atempo=2')
+    expect(atempo(0.25)).toBe(',atempo=0.5,atempo=0.5')
+  })
+})

@@ -62,10 +62,21 @@ export function probe(file: string): Promise<ProbeResult> {
 
 export interface AudioInput {
   path: string
-  start: number
-  offset: number
-  duration: number
+  start: number // timeline seconds, from the start of the render
+  offset: number // source seconds
+  duration: number // timeline seconds
   volume: number
+  speed?: number
+}
+
+/** atempo only takes 0.5–2 per stage, so chain stages for bigger changes. */
+export function atempo(speed: number): string {
+  const parts: string[] = []
+  let s = speed
+  while (s > 2) { parts.push('atempo=2'); s /= 2 }
+  while (s < 0.5) { parts.push('atempo=0.5'); s /= 0.5 }
+  if (Math.abs(s - 1) > 1e-4) parts.push(`atempo=${+s.toFixed(5)}`)
+  return parts.map((x) => ',' + x).join('')
 }
 
 export interface RenderSpec {
@@ -86,7 +97,8 @@ export function ffmpegArgs(spec: RenderSpec): string[] {
   if (spec.audio.length) {
     const chains = spec.audio.map((a, i) => {
       const ms = Math.round(a.start * 1000)
-      return `[${i + 1}:a]atrim=start=${n(a.offset)}:duration=${n(a.duration)},asetpts=PTS-STARTPTS,volume=${a.volume.toFixed(3)},adelay=${ms}:all=1[a${i}]`
+      const sp = a.speed ?? 1
+      return `[${i + 1}:a]atrim=start=${n(a.offset)}:duration=${n(a.duration * sp)},asetpts=PTS-STARTPTS${atempo(sp)},volume=${a.volume.toFixed(3)},adelay=${ms}:all=1[a${i}]`
     })
     const mixIn = spec.audio.map((_, i) => `[a${i}]`).join('')
     chains.push(`${mixIn}amix=inputs=${spec.audio.length}:normalize=0:duration=longest[aout]`)

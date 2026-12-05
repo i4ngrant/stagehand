@@ -75,6 +75,7 @@ export interface WindowItem {
   start: number
   end: number
   mediaOffset: number // seconds into the video at the window's start
+  speed: number // playback rate of its video (retime)
   volume: number
   chrome: Chrome
   entrance: Motion
@@ -101,6 +102,7 @@ export interface AudioClip {
   offset: number
   duration: number
   volume: number
+  speed: number
 }
 
 export interface Shadows {
@@ -179,6 +181,7 @@ export interface Project {
   cursor: CursorTrack
   audio: AudioClip[]
   effects: Effects
+  range: { in: number | null; out: number | null } // render and loop range
   minDuration: number
 }
 
@@ -198,6 +201,7 @@ export function newProject(): Project {
     cursor: { visible: true, startX: 1500, startY: 800, size: 1, actions: [] },
     audio: [],
     effects: defaultEffects(),
+    range: { in: null, out: null },
     minDuration: 10,
   }
 }
@@ -237,8 +241,9 @@ export function deserialize(text: string): Project {
     cursor: { ...d.cursor, ...raw.cursor },
     cameraKeys: raw.cameraKeys ?? [],
     media: raw.media ?? [],
-    windows: raw.windows ?? [],
-    audio: raw.audio ?? [],
+    windows: (raw.windows ?? []).map((w: WindowItem) => ({ ...w, speed: w.speed ?? 1 })),
+    audio: (raw.audio ?? []).map((c: AudioClip) => ({ ...c, speed: c.speed ?? 1 })),
+    range: { in: null, out: null, ...raw.range },
     minDuration: raw.minDuration ?? raw.durationSec ?? d.minDuration,
   }
 }
@@ -268,4 +273,12 @@ let counter = 0
 export function uid(prefix: string): string {
   counter = (counter + 1) % 1e6
   return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
+
+/** The part of the timeline that renders and loops: the in/out flags, or everything. */
+export function renderRange(p: Project): { start: number; end: number } {
+  const total = projectDuration(p)
+  const start = Math.max(0, Math.min(p.range.in ?? 0, total))
+  const end = Math.min(total, p.range.out ?? total)
+  return end - start > 0.01 ? { start, end } : { start: 0, end: total }
 }

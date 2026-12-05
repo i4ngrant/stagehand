@@ -143,3 +143,54 @@ describe('camera shake', () => {
     expect(shaken(on, p.camera, 4.2)).toEqual(shaken(on, p.camera, 4.2))
   })
 })
+
+describe('blade', () => {
+  it('cuts a video window into two halves that play on seamlessly', async () => {
+    const { blade } = await import('../src/state/edit')
+    const [p0, id] = addMediaWindow({ ...newProject(), media: [video] }, video, 0)
+    const [p, id2] = blade(p0, { kind: 'window', id }, 3)
+    expect(p.windows).toHaveLength(2)
+    const [a, b] = p.windows
+    expect(a.end).toBe(3)
+    expect(b.id).toBe(id2)
+    expect(b.start).toBe(3)
+    expect(b.mediaOffset).toBeCloseTo(3)
+    expect(b.entrance.style).toBe('none')
+    expect(a.exit.style).toBe('none')
+    // just before and after the cut, the same frame and place
+    const before = evaluate(p, 2.999).windows[0], after = evaluate(p, 3).windows[0]
+    expect(after.mediaTime).toBeCloseTo(before.mediaTime, 2)
+    expect(after.x).toBe(before.x)
+  })
+
+  it('moves later drags onto the second half and leaves the window where the earlier drag put it', async () => {
+    const { blade } = await import('../src/state/edit')
+    const [p1, wid] = addNoteWindow(newProject(), 0)
+    const [p2] = addDrag(p1, wid, 0.5) // finishes at 1.9
+    const [p3, late] = addDrag(p2, wid, 3)
+    const [p, second] = blade(p3, { kind: 'window', id: wid }, 2.5)
+    expect(p.cursor.actions.find((a) => a.id === late)).toMatchObject({ windowId: second })
+    const pos1 = cursorAt(p3, 2.5).positions.get(wid)!
+    const w2 = p.windows.find((w) => w.id === second)!
+    expect({ x: w2.x, y: w2.y }).toEqual({ x: Math.round(pos1.x), y: Math.round(pos1.y) })
+    // the late drag still lands in the same place
+    const endOld = cursorAt(p3, 9).positions.get(wid)!, endNew = cursorAt(p, 9).positions.get(second!)!
+    expect(endNew.x).toBeCloseTo(endOld.x, 0)
+  })
+})
+
+describe('retime and range', () => {
+  it('speed changes how fast the video advances', () => {
+    const [p0, id] = addMediaWindow({ ...newProject(), media: [video] }, video, 0)
+    const p = { ...p0, windows: p0.windows.map((w) => (w.id === id ? { ...w, speed: 2 } : w)) }
+    expect(evaluate(p, 1.5).windows[0].mediaTime).toBeCloseTo(3)
+    // its sound covers half the timeline time at double speed
+    expect(audioInputs(p)[0]).toMatchObject({ duration: 4, speed: 2 })
+  })
+
+  it('in/out flags cut the audio to the range and time it from "in"', () => {
+    const [p0] = addMediaWindow({ ...newProject(), media: [video] }, video, 1)
+    const a = audioInputs(p0, { start: 3, end: 5 })
+    expect(a).toEqual([{ path: 'C:/clip.mp4', start: 0, offset: 2, duration: 2, volume: 1 }])
+  })
+})

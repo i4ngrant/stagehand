@@ -19,6 +19,7 @@ function baseWindow(p: Project, t: number): Omit<WindowItem, 'content' | 'aspect
     width: Math.round(Math.min(width, height * 1.6) * 0.5),
     start: round(t),
     mediaOffset: 0,
+    speed: 1,
     volume: 1,
     chrome: 'light',
     entrance: { style: 'pop', duration: 0.45 },
@@ -52,7 +53,7 @@ export function addNoteWindow(p: Project, t: number): [Project, string] {
 }
 
 export function addAudioClip(p: Project, m: MediaItem, t: number): [Project, string] {
-  const c: AudioClip = { id: uid('aud'), mediaId: m.id, start: round(t), offset: 0, duration: m.duration || 5, volume: 1 }
+  const c: AudioClip = { id: uid('aud'), mediaId: m.id, start: round(t), offset: 0, duration: m.duration || 5, volume: 1, speed: 1 }
   return [{ ...p, audio: [...p.audio, c] }, c.id]
 }
 
@@ -168,4 +169,42 @@ export function snapPoints(p: Project, exclude: string | null, playhead: number)
   for (const c of p.audio) if (c.id !== exclude) pts.push(c.start, c.start + c.duration)
   for (const c of p.settingChanges) if (c.id !== exclude) pts.push(c.time, c.time + c.duration)
   return pts
+}
+
+/**
+ * Blade: cut a window or audio clip in two at time t. The second half picks up exactly
+ * where the first left off (same spot on screen, same frame of video), with no
+ * exit/entrance animation at the cut, and later cursor drags follow the second half.
+ */
+export function blade(p: Project, sel: Selection, t: number): [Project, string | null] {
+  t = round(t, 0.001)
+  if (sel.kind === 'window') {
+    const w = p.windows.find((x) => x.id === sel.id)
+    if (!w || t <= w.start + 0.02 || t >= w.end - 0.02) return [p, null]
+    const pos = cursorAt(p, t).positions.get(w.id)!
+    const second: WindowItem = {
+      ...w,
+      id: uid('win'),
+      x: Math.round(pos.x),
+      y: Math.round(pos.y),
+      start: t,
+      mediaOffset: w.mediaOffset + (t - w.start) * (w.speed || 1),
+      entrance: { ...w.entrance, style: 'none' },
+    }
+    const first: WindowItem = { ...w, end: t, exit: { ...w.exit, style: 'none' } }
+    const i = p.windows.findIndex((x) => x.id === w.id)
+    const windows = [...p.windows.slice(0, i), first, second, ...p.windows.slice(i + 1)]
+    const actions = p.cursor.actions.map((a) => (a.kind === 'drag' && a.windowId === w.id && a.time >= t ? { ...a, windowId: second.id } : a))
+    return [{ ...p, windows, cursor: { ...p.cursor, actions } }, second.id]
+  }
+  if (sel.kind === 'audio') {
+    const c = p.audio.find((x) => x.id === sel.id)
+    if (!c || t <= c.start + 0.02 || t >= c.start + c.duration - 0.02) return [p, null]
+    const cut = t - c.start
+    const second: AudioClip = { ...c, id: uid('aud'), start: t, offset: c.offset + cut * (c.speed || 1), duration: c.duration - cut }
+    const i = p.audio.findIndex((x) => x.id === c.id)
+    const audio = [...p.audio.slice(0, i), { ...c, duration: cut }, second, ...p.audio.slice(i + 1)]
+    return [{ ...p, audio }, second.id]
+  }
+  return [p, null]
 }

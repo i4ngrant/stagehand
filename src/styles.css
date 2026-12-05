@@ -166,3 +166,11 @@ button.danger { color: #f07b6c; }
 .mini-color { width: 28px !important; height: 26px; padding: 1px !important; flex: none; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
 .setting-row .field, .setting-row .segmented { max-width: 130px; }
+.divider { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.block.tool-blade { cursor: crosshair; }
+.block.tool-slip { cursor: ew-resize; }
+.block.tool-retime { cursor: col-resize; }
+.block.tool-blade .trim, .block.tool-slip .trim { pointer-events: none; }
+.flag { position: absolute; top: 2px; font-size: 13px; color: var(--accent); transform: translateX(-2px); pointer-events: none; }
+.flag.out { transform: translateX(-11px) scaleX(-1); }
+.outside { position: absolute; top: 24px; bottom: 0; background: rgba(0,0,0,0.35); pointer-events: none; z-index: 3; }

@@ -17,7 +17,7 @@ export interface RenderStartSpec {
   height: number
   fps: number
   duration: number
-  audio: { path: string; start: number; offset: number; duration: number; volume: number }[]
+  audio: { path: string; start: number; offset: number; duration: number; volume: number; speed?: number }[]
 }
 
 declare global {

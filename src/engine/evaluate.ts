@@ -178,7 +178,7 @@ export function evaluate(p: Project, t: number): Scene {
       x: pos.x,
       y: pos.y,
       look: { opacity: inn.opacity * out.opacity, scale: inn.scale * out.scale, dy: inn.dy + out.dy },
-      mediaTime: w.mediaOffset + (t - w.start),
+      mediaTime: w.mediaOffset + (t - w.start) * (w.speed || 1),
     })
   }
   const settings = settingsAt(p, t)

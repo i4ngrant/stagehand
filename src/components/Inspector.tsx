@@ -291,6 +291,8 @@ function WindowInspector({ w }: { w: WindowItem }) {
         </div>
         {media?.kind === 'video' && (
           <>
+            <NumberField label="Speed" value={w.speed || 1} min={0.1} max={10} step={0.25} suffix="×" format={(v) => v.toFixed(2)}
+              onChange={(v) => set({ speed: v, end: w.start + ((w.end - w.start) * (w.speed || 1)) / v })} />
             <NumberField label="Video starts at" value={w.mediaOffset} min={0} max={media.duration} step={0.1} suffix="s" format={sec}
               onChange={(v) => set({ mediaOffset: v })} />
             {media.hasAudio && (
@@ -418,6 +420,8 @@ function AudioInspector({ id }: { id: string }) {
         </div>
         <NumberField label="Starts at" value={c.offset} min={0} max={m?.duration || 3600} step={0.1} suffix="s" format={sec} onChange={(v) => set({ offset: v })} />
         <NumberField label="Volume" value={c.volume * 100} min={0} max={200} step={5} suffix="%" onChange={(v) => set({ volume: v / 100 })} />
+        <NumberField label="Speed" value={c.speed || 1} min={0.1} max={10} step={0.25} suffix="×" format={(v) => v.toFixed(2)}
+          onChange={(v) => set({ speed: v, duration: (c.duration * (c.speed || 1)) / v })} />
       </section>
       <DeleteButton />
     </>

@@ -4,7 +4,7 @@ A Windows desktop app for making window-animation videos. Your footage pops onto
 
 Built with Electron, React and TypeScript.
 
-> **Status: Phase 3 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects, a dressed desktop (taskbar, icons, image or video wallpaper, timed setting changes) and MP4 render all work. See the roadmap below.
+> **Status: Phase 4 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects, a dressed desktop (taskbar, icons, image or video wallpaper, timed setting changes), blade/slip/retime tools with in/out flags, and MP4 render all work. See the roadmap below.
 
 ## Install
 
@@ -34,6 +34,15 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 | `Ctrl+N` / `Ctrl+O` | New / open project |
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / redo |
+| `Ctrl+I` | Import media |
+| `Space` | Play / pause |
+| `←` `→` (Shift: 1 s) | Step a frame |
+| `Home` / `End` | Jump to start / end |
+| `V` `B` `Y` `R` | Select, blade, slip, retime tools |
+| `I` / `O` / `Alt+X` | Set in flag / out flag / clear flags |
+| `Delete` | Delete the selection |
+| Alt while dragging | Don't snap |
+| Ctrl+scroll on the timeline | Zoom the timeline |
 
 ## Where things are
 
@@ -54,6 +63,6 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 1. MVP: media pool, animated windows, cursor moves and drags, camera keyframes, timeline editing, MP4 render ✔
 2. Camera effects: depth of field, shake, lens, motion blur ✔
 3. Desktop dressing: taskbar, desktop icons, video wallpaper, setting changes ✔
-4. Pro timeline tools: blade, slip, retime, in/out flags
+4. Pro timeline tools: blade, slip, retime, in/out flags ✔
 5. Audio and text: voice over, text-to-speech, subtitles
 6. Polish: guided tour, shortcuts panel, auto-update

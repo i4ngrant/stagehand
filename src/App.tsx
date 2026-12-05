@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { deserialize, MediaItem, newProject, Project, projectDuration, serialize, uid } from './state/project'
+import { deserialize, MediaItem, newProject, Project, projectDuration, renderRange, serialize, uid } from './state/project'
 import { checkpoint, commit, History, initHistory, redo, replace, settle, undo } from './state/history'
 import { addAudioClip, addMediaWindow, removeSelection, Selection, updateWindow } from './state/edit'
 import { MediaLibrary } from './engine/media'
@@ -34,6 +34,7 @@ export default function App() {
   const text = useMemo(() => serialize(project), [project])
   const dirty = text !== savedText
   const duration = projectDuration(project)
+  const range = renderRange(project)
 
   useEffect(() => library.sync(project.media), [library, project.media])
 
@@ -160,16 +161,16 @@ export default function App() {
       last = now
       setTimeRaw((t) => {
         const next = t + dt
-        if (next < duration) return next
-        if (loop) return 0
+        if (next < range.end || t > range.end + 0.05) return next
+        if (loop) return range.start
         setPlaying(false)
-        return duration
+        return range.end
       })
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, loop, duration])
+  }, [playing, loop, range.start, range.end])
 
   useEffect(() => { if (!playing) library.pauseAll() }, [playing, library])
 

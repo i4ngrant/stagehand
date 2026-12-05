@@ -53,16 +53,16 @@ export class MediaLibrary implements Sources {
 
   /** What each timed element should be doing at this moment. */
   private targets(p: Project, scene: Scene) {
-    const want = new Map<string, { time: number; volume: number }>()
+    const want = new Map<string, { time: number; volume: number; rate: number }>()
     for (const ws of scene.windows) {
       if (ws.win.content.type !== 'media' || want.has(ws.win.content.mediaId)) continue
-      want.set(ws.win.content.mediaId, { time: ws.mediaTime, volume: ws.win.volume })
+      want.set(ws.win.content.mediaId, { time: ws.mediaTime, volume: ws.win.volume, rate: ws.win.speed || 1 })
     }
     const wp = p.wallpaper.mediaId ? this.items.get(p.wallpaper.mediaId) : undefined
-    if (wp?.kind === 'video' && wp.duration > 0) want.set(wp.id, { time: scene.t % wp.duration, volume: 0 })
+    if (wp?.kind === 'video' && wp.duration > 0) want.set(wp.id, { time: scene.t % wp.duration, volume: 0, rate: 1 })
     for (const c of p.audio) {
       if (scene.t >= c.start && scene.t < c.start + c.duration && !want.has(c.mediaId)) {
-        want.set(c.mediaId, { time: c.offset + scene.t - c.start, volume: c.volume })
+        want.set(c.mediaId, { time: c.offset + (scene.t - c.start) * (c.speed || 1), volume: c.volume, rate: c.speed || 1 })
       }
     }
     return want
@@ -82,6 +82,8 @@ export class MediaLibrary implements Sources {
       }
       el.volume = Math.min(1, Math.max(0, w.volume))
       el.muted = this.muted
+      const rate = Math.min(16, Math.max(0.0625, w.rate))
+      if (el.playbackRate !== rate) el.playbackRate = rate
       if (playing) {
         if (el.paused) { el.currentTime = w.time; el.play().catch(() => {}) }
         else if (Math.abs(el.currentTime - w.time) > DRIFT) el.currentTime = w.time

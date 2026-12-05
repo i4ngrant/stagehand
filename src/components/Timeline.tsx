@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../editor'
-import { SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateSetting, updateWindow } from '../state/edit'
+import { blade, SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateSetting, updateWindow } from '../state/edit'
 import { Project, projectDuration } from '../state/project'
 
 const HEAD_W = 150
@@ -12,7 +12,15 @@ export const formatTime = (sec: number) => {
   return `${m}:${s.toFixed(2).padStart(5, '0')}`
 }
 
-type Mode = 'move' | 'start' | 'end'
+type Mode = 'move' | 'start' | 'end' | 'slip' | 'retime'
+export type Tool = 'select' | 'blade' | 'slip' | 'retime'
+
+const TOOLS: { id: Tool; glyph: string; label: string; key: string }[] = [
+  { id: 'select', glyph: '↖', label: 'Select, move and trim', key: 'V' },
+  { id: 'blade', glyph: '✂', label: 'Blade: click a block to cut it', key: 'B' },
+  { id: 'slip', glyph: '⇆', label: 'Slip: drag to change which part of the clip plays', key: 'Y' },
+  { id: 'retime', glyph: '⏱', label: 'Retime: drag to speed up or slow down a clip', key: 'R' },
+]
 
 interface Grab {
   kind: SelKind
@@ -22,24 +30,34 @@ interface Grab {
   start0: number
   end0: number
   offset0: number
+  speed0: number
+  maxSrc: number // source length in seconds (Infinity for stills)
 }
 
 /** Start/end of any timeline item, so dragging works the same for every kind. */
 function span(p: Project, kind: SelKind, id: string) {
-  if (kind === 'window') { const w = p.windows.find((x) => x.id === id)!; return { start: w.start, end: w.end, offset: w.mediaOffset } }
-  if (kind === 'action') { const a = p.cursor.actions.find((x) => x.id === id)!; return { start: a.time, end: a.time + a.duration, offset: 0 } }
-  if (kind === 'key') { const k = p.cameraKeys.find((x) => x.id === id)!; return { start: k.time, end: k.time, offset: 0 } }
-  if (kind === 'setting') { const c = p.settingChanges.find((x) => x.id === id)!; return { start: c.time, end: c.time + c.duration, offset: 0 } }
+  if (kind === 'window') { const w = p.windows.find((x) => x.id === id)!; return { start: w.start, end: w.end, offset: w.mediaOffset, speed: w.speed || 1 } }
+  if (kind === 'action') { const a = p.cursor.actions.find((x) => x.id === id)!; return { start: a.time, end: a.time + a.duration, offset: 0, speed: 1 } }
+  if (kind === 'key') { const k = p.cameraKeys.find((x) => x.id === id)!; return { start: k.time, end: k.time, offset: 0, speed: 1 } }
+  if (kind === 'setting') { const c = p.settingChanges.find((x) => x.id === id)!; return { start: c.time, end: c.time + c.duration, offset: 0, speed: 1 } }
   const c = p.audio.find((x) => x.id === id)!
-  return { start: c.start, end: c.start + c.duration, offset: c.offset }
+  return { start: c.start, end: c.start + c.duration, offset: c.offset, speed: c.speed || 1 }
 }
 
-function applySpan(p: Project, kind: SelKind, id: string, start: number, end: number, offset: number): Project {
-  if (kind === 'window') return updateWindow(p, id, { start, end, mediaOffset: offset })
+function applySpan(p: Project, kind: SelKind, id: string, start: number, end: number, offset: number, speed = 1): Project {
+  if (kind === 'window') return updateWindow(p, id, { start, end, mediaOffset: offset, speed })
   if (kind === 'action') return updateAction(p, id, { time: start, duration: end - start })
   if (kind === 'key') return updateKey(p, id, { time: start })
   if (kind === 'setting') return updateSetting(p, id, { time: start, duration: end - start })
-  return updateAudio(p, id, { start, duration: end - start, offset })
+  return updateAudio(p, id, { start, duration: end - start, offset, speed })
+}
+
+function sourceLength(p: Project, kind: SelKind, id: string) {
+  let mediaId: string | undefined
+  if (kind === 'window') { const w = p.windows.find((x) => x.id === id); if (w?.content.type === 'media') mediaId = w.content.mediaId }
+  if (kind === 'audio') mediaId = p.audio.find((c) => c.id === id)?.mediaId
+  const m = mediaId ? p.media.find((x) => x.id === mediaId) : undefined
+  return m && m.kind !== 'image' && m.duration > 0 ? m.duration : Infinity
 }
 
 const SETTING_NAMES: Record<string, string> = {
@@ -54,10 +72,11 @@ export default function Timeline() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [pps, setPps] = useState(80) // pixels per second
   const [snap, setSnap] = useState(true)
+  const [tool, setTool] = useState<Tool>('select')
   const grab = useRef<Grab | null>(null)
   const scrubbing = useRef(false)
-  const latest = useRef({ ed, pps, snap })
-  latest.current = { ed, pps, snap }
+  const latest = useRef({ ed, pps, snap, tool })
+  latest.current = { ed, pps, snap, tool }
 
   // Fit the whole project the first time we know the width.
   const fitted = useRef(false)
@@ -84,37 +103,46 @@ export default function Timeline() {
       if (!g) return
       let dt = (ev.clientX - g.x0) / pps
       const p = ed.project
-      const media = g.kind === 'window'
-        ? p.media.find((m) => { const w = p.windows.find((x) => x.id === g.id); return w?.content.type === 'media' && w.content.mediaId === m.id })
-        : g.kind === 'audio' ? p.media.find((m) => m.id === p.audio.find((c) => c.id === g.id)?.mediaId) : undefined
-      const maxLen = media && media.kind !== 'image' && media.duration > 0 ? media.duration : Infinity
+      const maxLen = g.maxSrc
       const doSnap = snap && !ev.altKey
       const pts = doSnap ? snapPoints(p, g.id, ed.time) : []
       const tol = SNAP_PX / pps
-      let start = g.start0, end = g.end0, offset = g.offset0
+      let start = g.start0, end = g.end0, offset = g.offset0, speed = g.speed0
+      const len0 = g.end0 - g.start0
       if (g.mode === 'move') {
         start = Math.max(0, g.start0 + dt)
         if (doSnap) {
-          const s1 = snapTime(start, pts, tol), e1 = snapTime(start + (g.end0 - g.start0), pts, tol)
+          const s1 = snapTime(start, pts, tol), e1 = snapTime(start + len0, pts, tol)
           if (s1 !== start) start = s1
-          else if (e1 !== start + (g.end0 - g.start0)) start = e1 - (g.end0 - g.start0)
+          else if (e1 !== start + len0) start = e1 - len0
         }
         start = Math.max(0, start)
-        end = start + (g.end0 - g.start0)
+        end = start + len0
       } else if (g.mode === 'start') {
         // trimming the front also moves where the media starts playing
-        dt = Math.max(dt, -g.start0, -g.offset0)
+        dt = Math.max(dt, -g.start0, -g.offset0 / speed)
         start = g.start0 + dt
         if (doSnap) start = snapTime(start, pts, tol)
         start = Math.min(start, g.end0 - 0.05)
-        offset = Math.max(0, g.offset0 + (start - g.start0))
-      } else {
+        offset = Math.max(0, g.offset0 + (start - g.start0) * speed)
+      } else if (g.mode === 'end') {
         end = g.end0 + dt
         if (doSnap) end = snapTime(end, pts, tol)
-        end = Math.max(g.start0 + 0.05, Math.min(end, g.start0 + (maxLen - g.offset0)))
+        end = Math.max(g.start0 + 0.05, Math.min(end, g.start0 + (maxLen - g.offset0) / speed))
+      } else if (g.mode === 'slip') {
+        // same place on the timeline, different part of the clip
+        const room = Number.isFinite(maxLen) ? Math.max(0, maxLen - len0 * speed) : Infinity
+        offset = Math.max(0, Math.min(room, g.offset0 - dt * speed))
+      } else if (g.mode === 'retime') {
+        // stretch the block; the same stretch of clip plays faster or slower to fit
+        end = g.end0 + dt
+        if (doSnap) end = snapTime(end, pts, tol)
+        end = Math.max(g.start0 + 0.1, end)
+        speed = Math.min(10, Math.max(0.1, (g.speed0 * len0) / (end - g.start0)))
+        end = g.start0 + (g.speed0 * len0) / speed
       }
       const r = (v: number) => Math.round(v * 1000) / 1000
-      ed.gesture((q) => applySpan(q, g.kind, g.id, r(start), r(end), r(offset)))
+      ed.gesture((q) => applySpan(q, g.kind, g.id, r(start), r(end), r(offset), Math.round(speed * 10000) / 10000))
     }
     const up = () => {
       scrubbing.current = false
@@ -128,11 +156,58 @@ export default function Timeline() {
   const startGrab = (ev: React.MouseEvent, kind: SelKind, id: string, mode: Mode) => {
     if (ev.button !== 0) return
     ev.stopPropagation()
+    const timed = kind === 'window' || kind === 'audio'
+    if (tool === 'blade') {
+      if (!timed) return ed.select({ kind, id })
+      let t = timeAt(ev.clientX)
+      if (Math.abs(t - ed.time) * pps < SNAP_PX) t = ed.time // cut on the playhead when close
+      const [q, second] = blade(project, { kind, id }, t)
+      if (second) { ed.update(() => q); ed.select({ kind, id: second }) }
+      return
+    }
     ed.select({ kind, id })
+    const maxSrc = sourceLength(project, kind, id)
+    if (timed && tool === 'slip') {
+      if (!Number.isFinite(maxSrc)) return ed.notify('Slip works on video and audio clips.')
+      mode = 'slip'
+    }
+    if (timed && tool === 'retime') {
+      if (!Number.isFinite(maxSrc)) return ed.notify('Retime works on video and audio clips.')
+      mode = 'retime'
+    }
     const s = span(project, kind, id)
     ed.beginGesture()
-    grab.current = { kind, id, mode, x0: ev.clientX, start0: s.start, end0: s.end, offset0: s.offset }
+    grab.current = { kind, id, mode, x0: ev.clientX, start0: s.start, end0: s.end, offset0: s.offset, speed0: s.speed, maxSrc }
   }
+
+  const setFlag = (which: 'in' | 'out') => {
+    const t = Math.round(ed.time * 1000) / 1000
+    ed.update((p) => {
+      const r = { ...p.range, [which]: t }
+      // keep in before out
+      if (r.in !== null && r.out !== null && r.in >= r.out) { if (which === 'in') r.out = null; else r.in = null }
+      return { ...p, range: r }
+    })
+  }
+  const clearFlags = () => ed.update((p) => ({ ...p, range: { in: null, out: null } }))
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || e.ctrlKey) return
+      const k = e.key.toLowerCase()
+      if (e.altKey && k === 'x') { e.preventDefault(); clearFlags(); return }
+      if (e.altKey) return
+      if (k === 'v') setTool('select')
+      else if (k === 'b') setTool('blade')
+      else if (k === 'y') setTool('slip')
+      else if (k === 'r') setTool('retime')
+      else if (k === 'i') setFlag('in')
+      else if (k === 'o') setFlag('out')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   const onWheel = (ev: React.WheelEvent) => {
     if (!ev.ctrlKey) return
@@ -152,7 +227,7 @@ export default function Timeline() {
   const block = (kind: SelKind, id: string, start: number, end: number, label: string, cls: string, trimStart = true) => (
     <div
       key={id}
-      className={`block ${cls}${isSel(kind, id) ? ' selected' : ''}`}
+      className={`block ${cls}${isSel(kind, id) ? ' selected' : ''} tool-${tool}`}
       style={{ left: start * pps, width: Math.max(6, (end - start) * pps) }}
       onMouseDown={(e) => startGrab(e, kind, id, 'move')}
       title={`${label}  ${formatTime(start)} → ${formatTime(end)}`}
@@ -171,10 +246,20 @@ export default function Timeline() {
       <div className="timeline-tools">
         <span className="panel-title">Timeline</span>
         <div className="group">
-          <button className="icon on" title="Select and move (V)">↖</button>
+          {TOOLS.map((t) => (
+            <button key={t.id} className={tool === t.id ? 'icon on' : 'icon'} title={`${t.label} (${t.key})`} onClick={() => setTool(t.id)}>{t.glyph}</button>
+          ))}
+          <span className="divider" />
           <button className={snap ? 'icon on' : 'icon'} title="Snap to edges and the playhead (hold Alt to skip)" onClick={() => setSnap(!snap)}>⋈</button>
         </div>
         <span className="mono small">{formatTime(time)} / {formatTime(duration)}</span>
+        <div className="group">
+          <button title="Set the in flag at the playhead (I)" className={project.range.in !== null ? 'on' : ''} onClick={() => setFlag('in')}>⚑ In</button>
+          <button title="Set the out flag at the playhead (O)" className={project.range.out !== null ? 'on' : ''} onClick={() => setFlag('out')}>Out ⚑</button>
+          {(project.range.in !== null || project.range.out !== null) && (
+            <button className="icon" title="Clear flags (Alt+X)" onClick={clearFlags}>×</button>
+          )}
+        </div>
         <div className="spacer" />
         <span className="muted small">Ctrl+scroll to zoom</span>
         <div className="group">
@@ -191,6 +276,8 @@ export default function Timeline() {
               {ticks.map((t) => (
                 <span key={t} className="tick" style={{ left: t * pps }}>{t % 1 === 0 ? `${t}s` : ''}</span>
               ))}
+              {project.range.in !== null && <span className="flag in" style={{ left: project.range.in * pps }} title="In">⚑</span>}
+              {project.range.out !== null && <span className="flag out" style={{ left: project.range.out * pps }} title="Out">⚑</span>}
             </div>
           </div>
 
@@ -228,7 +315,7 @@ export default function Timeline() {
                 <span className="glyph">{w.content.type === 'note' ? '▤' : '▭'}</span> <span className="ellipsis">{w.title || 'Untitled'}</span>
               </div>
               <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
-                {block('window', w.id, w.start, w.end, w.title || 'Window', w.content.type === 'note' ? 'note' : 'window')}
+                {block('window', w.id, w.start, w.end, `${w.title || 'Window'}${(w.speed || 1) !== 1 ? `  ·  ${+(w.speed).toFixed(2)}×` : ''}`, w.content.type === 'note' ? 'note' : 'window')}
               </div>
             </div>
           ))}
@@ -236,10 +323,16 @@ export default function Timeline() {
           <div className="t-row">
             <div className="t-head"><span className="glyph">♪</span> Audio</div>
             <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
-              {project.audio.map((c) => block('audio', c.id, c.start, c.start + c.duration, mediaName(c.mediaId), 'audio'))}
+              {project.audio.map((c) => block('audio', c.id, c.start, c.start + c.duration, `${mediaName(c.mediaId)}${(c.speed || 1) !== 1 ? `  ·  ${+(c.speed).toFixed(2)}×` : ''}`, 'audio'))}
             </div>
           </div>
 
+          {project.range.in !== null && project.range.in > 0 && (
+            <div className="outside" style={{ left: HEAD_W, width: project.range.in * pps }} />
+          )}
+          {project.range.out !== null && (
+            <div className="outside" style={{ left: HEAD_W + project.range.out * pps, right: 0 }} />
+          )}
           <div className="playhead" style={{ left: HEAD_W + time * pps }} />
         </div>
       </div>
