@@ -2,7 +2,7 @@ import React from 'react'
 import { useEditor } from '../editor'
 import { cameraAt, windowSize } from '../engine/evaluate'
 import {
-  addCameraKey, addDrag, addSettingChange, removeSelection, restack, updateAction, updateAudio, updateKey, updateSetting, updateWindow,
+  addCameraKey, addDrag, addSettingChange, removeSelection, restack, updateAction, updateAudio, updateKey, updateSetting, updateSubtitle, updateWindow,
 } from '../state/edit'
 import {
   Animation, CANVAS_PRESETS, Chrome, CursorAction, Ease, NOTE_COLORS, Project, presetFor, SettingValues, WindowItem,
@@ -11,6 +11,7 @@ import { NumberField, Segmented } from './Field'
 import EffectsPanel from './EffectsPanel'
 import DesktopPanel from './DesktopPanel'
 import { settingLabel } from './Timeline'
+import { formatSrt, parseSrt } from '../engine/subtitles'
 
 const pct = (v: number) => (v * 100).toFixed(1)
 const sec = (v: number) => v.toFixed(2)
@@ -53,6 +54,8 @@ export default function Inspector() {
     body = a ? <ActionInspector a={a} /> : <ProjectInspector />
   } else if (selection?.kind === 'key') {
     body = project.cameraKeys.some((k) => k.id === selection.id) ? <KeyInspector id={selection.id} /> : <ProjectInspector />
+  } else if (selection?.kind === 'subtitle') {
+    body = project.subtitles.some((s) => s.id === selection.id) ? <SubtitleInspector id={selection.id} /> : <ProjectInspector />
   } else if (selection?.kind === 'setting') {
     body = project.settingChanges.some((c) => c.id === selection.id) ? <SettingInspector id={selection.id} /> : <ProjectInspector />
   } else if (selection?.kind === 'audio') {
@@ -194,6 +197,8 @@ function ProjectInspector() {
       </section>
 
       <DesktopPanel />
+
+      <SubtitlePanel />
 
       <section>
         <h3>Setting change</h3>
@@ -487,6 +492,66 @@ function SettingInspector({ id }: { id: string }) {
             </div>
           )
         })}
+      </section>
+      <DeleteButton />
+    </>
+  )
+}
+
+// ---------- subtitles ----------
+
+function SubtitlePanel() {
+  const { project, update, notify } = useEditor()
+  const st = project.subtitleStyle
+  const set = (patch: Partial<Project['subtitleStyle']>) => update((p) => ({ ...p, subtitleStyle: { ...p.subtitleStyle, ...patch } }))
+  return (
+    <section>
+      <label className="effect-head">
+        <input type="checkbox" checked={st.visible} onChange={(e) => set({ visible: e.target.checked })} />
+        <h3>Subtitles</h3>
+        <span className="muted small">{project.subtitles.length || ''}</span>
+      </label>
+      {st.visible && (
+        <>
+          <div className="row">
+            <NumberField label="Size" value={st.size} min={10} max={300} suffix="px" onChange={(v) => set({ size: v })} />
+            <NumberField label="Edge" value={st.margin} min={0} max={800} suffix="px" onChange={(v) => set({ margin: v })} />
+          </div>
+          <div className="row center">
+            <Segmented options={[{ value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }]} value={st.position} onChange={(v) => set({ position: v })} />
+            <input type="color" className="mini-color" value={st.color} onChange={(e) => set({ color: e.target.value })} />
+          </div>
+          <label className="check"><input type="checkbox" checked={st.box} onChange={(e) => set({ box: e.target.checked })} /> Dark box behind text</label>
+        </>
+      )}
+      <div className="row">
+        <button className="grow" onClick={async () => {
+          const text = await window.stagehand?.openSrt()
+          if (!text) return
+          const subs = parseSrt(text)
+          if (!subs.length) return notify('No subtitles found in that file.')
+          update((p) => ({ ...p, subtitles: [...p.subtitles, ...subs] }))
+        }}>Import .srt</button>
+        <button className="grow" disabled={!project.subtitles.length}
+          onClick={() => window.stagehand?.saveSrt(formatSrt(project.subtitles), project.name)}>Export .srt</button>
+      </div>
+    </section>
+  )
+}
+
+function SubtitleInspector({ id }: { id: string }) {
+  const ed = useEditor()
+  const s = ed.project.subtitles.find((x) => x.id === id)!
+  const set = (patch: Record<string, unknown>) => ed.update((p) => updateSubtitle(p, id, patch))
+  return (
+    <>
+      <Header title="Subtitle" onBack={() => ed.select(null)} />
+      <section>
+        <textarea rows={3} autoFocus value={s.text} onChange={(e) => set({ text: e.target.value })} />
+        <div className="row">
+          <NumberField label="In" value={s.start} min={0} step={0.1} suffix="s" format={sec} onChange={(v) => set({ start: Math.min(v, s.end - 0.1) })} />
+          <NumberField label="Out" value={s.end} min={0} step={0.1} suffix="s" format={sec} onChange={(v) => set({ end: Math.max(v, s.start + 0.1) })} />
+        </div>
       </section>
       <DeleteButton />
     </>

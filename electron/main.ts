@@ -1,7 +1,15 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron'
 import { promises as fs } from 'fs'
 import path from 'path'
-import { AUDIO_EXT, Encoder, IMAGE_EXT, probe, RenderSpec, VIDEO_EXT } from './media'
+import { AUDIO_EXT, convert, Encoder, IMAGE_EXT, probe, RenderSpec, VIDEO_EXT } from './media'
+import { listVoices, speakToFile } from './speech'
+
+const mediaDir = async (sub: string) => {
+  const dir = path.join(app.getPath('documents'), 'Stagehand', sub)
+  await fs.mkdir(dir, { recursive: true })
+  return dir
+}
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 
 const FILTERS = [{ name: 'Stagehand project', extensions: ['stagehand'] }]
 const autosavePath = () => path.join(app.getPath('userData'), 'autosave.stagehand')
@@ -157,5 +165,58 @@ ipcMain.handle('render:cancel', async () => {
 
 ipcMain.handle('shell:showItem', (_e, file: string) => shell.showItemInFolder(file))
 
-app.whenReady().then(createWindow)
+// ---------- voice over and speech ----------
+
+ipcMain.handle('vo:save', async (_e, data: Uint8Array, ext: string) => {
+  // browser recordings have no length in their header, so convert to WAV, which does
+  const base = path.join(await mediaDir('Recordings'), `Voice over ${stamp()}`)
+  const raw = `${base}.${ext.replace(/[^a-z0-9]/gi, '') || 'webm'}`
+  await fs.writeFile(raw, data)
+  try {
+    await convert(raw, `${base}.wav`)
+    await fs.rm(raw, { force: true })
+    return `${base}.wav`
+  } catch {
+    return raw
+  }
+})
+
+ipcMain.handle('speech:voices', async () => {
+  try {
+    return await listVoices()
+  } catch {
+    return []
+  }
+})
+
+ipcMain.handle('speech:speak', async (_e, text: string, voice: string, rate: number) => {
+  const file = path.join(await mediaDir('Speech'), `Speech ${stamp()}.wav`)
+  try {
+    await speakToFile(text, voice, rate, file)
+    return { ok: true, path: file }
+  } catch (e) {
+    return { ok: false, error: (e as Error).message }
+  }
+})
+
+// ---------- subtitles files ----------
+
+ipcMain.handle('srt:open', async () => {
+  const res = await dialog.showOpenDialog(win!, { filters: [{ name: 'Subtitles', extensions: ['srt'] }], properties: ['openFile'] })
+  if (res.canceled || !res.filePaths[0]) return null
+  return fs.readFile(res.filePaths[0], 'utf8')
+})
+
+ipcMain.handle('srt:save', async (_e, text: string, name: string) => {
+  const res = await dialog.showSaveDialog(win!, { defaultPath: `${name}.srt`, filters: [{ name: 'Subtitles', extensions: ['srt'] }] })
+  if (res.canceled || !res.filePath) return null
+  await fs.writeFile(res.filePath, text, 'utf8')
+  return res.filePath
+})
+
+app.whenReady().then(() => {
+  // the microphone is only used for voice over, when you press record
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'))
+  createWindow()
+})
 app.on('window-all-closed', () => app.quit())

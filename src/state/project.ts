@@ -152,6 +152,22 @@ export interface SettingChange {
   values: SettingValues
 }
 
+export interface Subtitle {
+  id: string
+  start: number
+  end: number
+  text: string
+}
+
+export interface SubtitleStyle {
+  visible: boolean
+  size: number // px at the canvas height
+  position: 'bottom' | 'top'
+  margin: number
+  color: string
+  box: boolean // dark backing box
+}
+
 export interface Effects {
   dof: { enabled: boolean; blur: number; focus: 'front' | string } // focus: frontmost window or a window id
   shake: { enabled: boolean; amount: number; speed: number; rotation: number }
@@ -182,6 +198,8 @@ export interface Project {
   audio: AudioClip[]
   effects: Effects
   range: { in: number | null; out: number | null } // render and loop range
+  subtitles: Subtitle[]
+  subtitleStyle: SubtitleStyle
   minDuration: number
 }
 
@@ -202,6 +220,8 @@ export function newProject(): Project {
     audio: [],
     effects: defaultEffects(),
     range: { in: null, out: null },
+    subtitles: [],
+    subtitleStyle: { visible: true, size: 44, position: 'bottom', margin: 70, color: '#ffffff', box: true },
     minDuration: 10,
   }
 }
@@ -244,6 +264,8 @@ export function deserialize(text: string): Project {
     windows: (raw.windows ?? []).map((w: WindowItem) => ({ ...w, speed: w.speed ?? 1 })),
     audio: (raw.audio ?? []).map((c: AudioClip) => ({ ...c, speed: c.speed ?? 1 })),
     range: { in: null, out: null, ...raw.range },
+    subtitles: raw.subtitles ?? [],
+    subtitleStyle: { ...d.subtitleStyle, ...raw.subtitleStyle },
     minDuration: raw.minDuration ?? raw.durationSec ?? d.minDuration,
   }
 }
@@ -266,6 +288,7 @@ export function projectDuration(p: Project): number {
   for (const k of p.cameraKeys) end = Math.max(end, k.time)
   for (const c of p.audio) end = Math.max(end, c.start + c.duration)
   for (const c of p.settingChanges) end = Math.max(end, c.time + c.duration)
+  for (const s of p.subtitles) end = Math.max(end, s.end)
   return end
 }
 

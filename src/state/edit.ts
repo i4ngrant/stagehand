@@ -1,9 +1,9 @@
 // Pure editing operations on a project. Each returns a new project.
 
 import { cameraAt, cursorAt, grabOffset } from '../engine/evaluate'
-import { AudioClip, CursorAction, MediaItem, NOTE_COLORS, Project, SettingChange, uid, WindowItem } from './project'
+import { AudioClip, CursorAction, MediaItem, NOTE_COLORS, Project, SettingChange, Subtitle, uid, WindowItem } from './project'
 
-export type SelKind = 'window' | 'action' | 'key' | 'audio' | 'setting'
+export type SelKind = 'window' | 'action' | 'key' | 'audio' | 'setting' | 'subtitle'
 export interface Selection { kind: SelKind; id: string }
 
 const round = (v: number, step = 0.01) => Math.round(v / step) * step
@@ -112,6 +112,8 @@ export function removeSelection(p: Project, sel: Selection): Project {
       return { ...p, audio: p.audio.filter((c) => c.id !== sel.id) }
     case 'setting':
       return { ...p, settingChanges: p.settingChanges.filter((c) => c.id !== sel.id) }
+    case 'subtitle':
+      return { ...p, subtitles: p.subtitles.filter((s) => s.id !== sel.id) }
   }
 }
 
@@ -122,6 +124,18 @@ export function addSettingChange(p: Project, t: number): [Project, string] {
 
 export function updateSetting(p: Project, id: string, patch: Partial<SettingChange>): Project {
   return { ...p, settingChanges: p.settingChanges.map((c) => (c.id === id ? { ...c, ...patch } : c)) }
+}
+
+export function addSubtitle(p: Project, t: number, text = 'New subtitle'): [Project, string] {
+  // fill the gap up to the next subtitle, at most 3 seconds
+  const next = p.subtitles.filter((s) => s.start > t).sort((a, b) => a.start - b.start)[0]
+  const end = Math.min(t + 3, next ? next.start : Infinity)
+  const s: Subtitle = { id: uid('sub'), start: round(t), end: round(Math.max(end, t + 0.5)), text }
+  return [{ ...p, subtitles: [...p.subtitles, s] }, s.id]
+}
+
+export function updateSubtitle(p: Project, id: string, patch: Partial<Subtitle>): Project {
+  return { ...p, subtitles: p.subtitles.map((s) => (s.id === id ? { ...s, ...patch } : s)) }
 }
 
 export function updateWindow(p: Project, id: string, patch: Partial<WindowItem>): Project {
@@ -168,6 +182,7 @@ export function snapPoints(p: Project, exclude: string | null, playhead: number)
   for (const k of p.cameraKeys) if (k.id !== exclude) pts.push(k.time)
   for (const c of p.audio) if (c.id !== exclude) pts.push(c.start, c.start + c.duration)
   for (const c of p.settingChanges) if (c.id !== exclude) pts.push(c.time, c.time + c.duration)
+  for (const s of p.subtitles) if (s.id !== exclude) pts.push(s.start, s.end)
   return pts
 }
 

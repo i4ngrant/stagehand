@@ -174,3 +174,8 @@ button.danger { color: #f07b6c; }
 .flag { position: absolute; top: 2px; font-size: 13px; color: var(--accent); transform: translateX(-2px); pointer-events: none; }
 .flag.out { transform: translateX(-11px) scaleX(-1); }
 .outside { position: absolute; top: 24px; bottom: 0; background: rgba(0,0,0,0.35); pointer-events: none; z-index: 3; }
+.block.subtitle { background: #555049; border-color: #736c62; }
+button.rec { color: #f07b6c; }
+button.rec.on { background: #5a1f1a; border-color: #f07b6c; }
+.warn { color: var(--accent); }
+.field input[type='range'] { flex: 1; padding: 0; }

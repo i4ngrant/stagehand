@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../editor'
-import { blade, SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateSetting, updateWindow } from '../state/edit'
+import { blade, SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateSetting, updateSubtitle, updateWindow } from '../state/edit'
+import VoiceTools from './VoiceTools'
 import { Project, projectDuration } from '../state/project'
 
 const HEAD_W = 150
@@ -40,6 +41,7 @@ function span(p: Project, kind: SelKind, id: string) {
   if (kind === 'action') { const a = p.cursor.actions.find((x) => x.id === id)!; return { start: a.time, end: a.time + a.duration, offset: 0, speed: 1 } }
   if (kind === 'key') { const k = p.cameraKeys.find((x) => x.id === id)!; return { start: k.time, end: k.time, offset: 0, speed: 1 } }
   if (kind === 'setting') { const c = p.settingChanges.find((x) => x.id === id)!; return { start: c.time, end: c.time + c.duration, offset: 0, speed: 1 } }
+  if (kind === 'subtitle') { const s = p.subtitles.find((x) => x.id === id)!; return { start: s.start, end: s.end, offset: 0, speed: 1 } }
   const c = p.audio.find((x) => x.id === id)!
   return { start: c.start, end: c.start + c.duration, offset: c.offset, speed: c.speed || 1 }
 }
@@ -49,6 +51,7 @@ function applySpan(p: Project, kind: SelKind, id: string, start: number, end: nu
   if (kind === 'action') return updateAction(p, id, { time: start, duration: end - start })
   if (kind === 'key') return updateKey(p, id, { time: start })
   if (kind === 'setting') return updateSetting(p, id, { time: start, duration: end - start })
+  if (kind === 'subtitle') return updateSubtitle(p, id, { start, end })
   return updateAudio(p, id, { start, duration: end - start, offset, speed })
 }
 
@@ -253,6 +256,7 @@ export default function Timeline() {
           <button className={snap ? 'icon on' : 'icon'} title="Snap to edges and the playhead (hold Alt to skip)" onClick={() => setSnap(!snap)}>⋈</button>
         </div>
         <span className="mono small">{formatTime(time)} / {formatTime(duration)}</span>
+        <VoiceTools />
         <div className="group">
           <button title="Set the in flag at the playhead (I)" className={project.range.in !== null ? 'on' : ''} onClick={() => setFlag('in')}>⚑ In</button>
           <button title="Set the out flag at the playhead (O)" className={project.range.out !== null ? 'on' : ''} onClick={() => setFlag('out')}>Out ⚑</button>
@@ -321,11 +325,28 @@ export default function Timeline() {
           ))}
 
           <div className="t-row">
-            <div className="t-head"><span className="glyph">♪</span> Audio</div>
+            <div className="t-head"><span className="glyph">❝</span> Subtitles</div>
             <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
-              {project.audio.map((c) => block('audio', c.id, c.start, c.start + c.duration, `${mediaName(c.mediaId)}${(c.speed || 1) !== 1 ? `  ·  ${+(c.speed).toFixed(2)}×` : ''}`, 'audio'))}
+              {project.subtitles.map((s) => block('subtitle', s.id, s.start, s.end, s.text, 'subtitle'))}
             </div>
           </div>
+
+          {project.audio.map((c) => (
+            <div className="t-row" key={c.id}>
+              <div className={`t-head${isSel('audio', c.id) ? ' on' : ''}`} onClick={() => ed.select({ kind: 'audio', id: c.id })}>
+                <span className="glyph">♪</span> <span className="ellipsis">{mediaName(c.mediaId)}</span>
+              </div>
+              <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+                {block('audio', c.id, c.start, c.start + c.duration, `${mediaName(c.mediaId)}${(c.speed || 1) !== 1 ? `  ·  ${+(c.speed).toFixed(2)}×` : ''}`, 'audio')}
+              </div>
+            </div>
+          ))}
+          {project.audio.length === 0 && (
+            <div className="t-row">
+              <div className="t-head"><span className="glyph">♪</span> Audio</div>
+              <div className="t-lane" style={{ width: contentW }} />
+            </div>
+          )}
 
           {project.range.in !== null && project.range.in > 0 && (
             <div className="outside" style={{ left: HEAD_W, width: project.range.in * pps }} />

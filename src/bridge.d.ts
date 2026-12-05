@@ -39,6 +39,11 @@ declare global {
       renderFinish(): Promise<{ ok: boolean; path?: string; error?: string }>
       renderCancel(): Promise<void>
       showItem(path: string): Promise<void>
+      saveVoiceOver(data: Uint8Array, ext: string): Promise<string>
+      voices(): Promise<string[]>
+      speak(text: string, voice: string, rate: number): Promise<{ ok: boolean; path?: string; error?: string }>
+      openSrt(): Promise<string | null>
+      saveSrt(text: string, name: string): Promise<string | null>
     }
   }
 }

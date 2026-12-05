@@ -3,6 +3,7 @@
 import { Project, WindowItem } from '../state/project'
 import { Scene, windowSize, WindowState } from './evaluate'
 import { drawIcons, drawTaskbar, drawWallpaperMedia } from './desktop'
+import { drawSubtitles } from './subtitles'
 
 export interface Sources {
   /** A drawable frame for this media, or null while it is still loading. */
@@ -80,6 +81,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: Project, scene: Scen
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
   if (fx.lens.enabled) drawLens(ctx, p, fx.lens)
+  drawSubtitles(ctx, p, scene.t)
 }
 
 let scratch: HTMLCanvasElement | null = null

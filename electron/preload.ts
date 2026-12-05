@@ -18,4 +18,9 @@ contextBridge.exposeInMainWorld('stagehand', {
   renderFinish: () => ipcRenderer.invoke('render:finish'),
   renderCancel: () => ipcRenderer.invoke('render:cancel'),
   showItem: (path: string) => ipcRenderer.invoke('shell:showItem', path),
+  saveVoiceOver: (data: Uint8Array, ext: string) => ipcRenderer.invoke('vo:save', data, ext),
+  voices: () => ipcRenderer.invoke('speech:voices'),
+  speak: (text: string, voice: string, rate: number) => ipcRenderer.invoke('speech:speak', text, voice, rate),
+  openSrt: () => ipcRenderer.invoke('srt:open'),
+  saveSrt: (text: string, name: string) => ipcRenderer.invoke('srt:save', text, name),
 })

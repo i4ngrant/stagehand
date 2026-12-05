@@ -60,6 +60,16 @@ export function probe(file: string): Promise<ProbeResult> {
   })
 }
 
+export function convert(input: string, output: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(ffmpegPath(), ['-y', '-hide_banner', '-loglevel', 'error', '-i', input, output])
+    let err = ''
+    proc.stderr.on('data', (d) => (err += d))
+    proc.on('error', reject)
+    proc.on('close', (code) => (code === 0 ? resolve() : reject(new Error(err))))
+  })
+}
+
 export interface AudioInput {
   path: string
   start: number // timeline seconds, from the start of the render

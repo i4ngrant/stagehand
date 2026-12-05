@@ -4,7 +4,7 @@ A Windows desktop app for making window-animation videos. Your footage pops onto
 
 Built with Electron, React and TypeScript.
 
-> **Status: Phase 4 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects, a dressed desktop (taskbar, icons, image or video wallpaper, timed setting changes), blade/slip/retime tools with in/out flags, and MP4 render all work. See the roadmap below.
+> **Status: Phase 5 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects, a dressed desktop (taskbar, icons, image or video wallpaper, timed setting changes), blade/slip/retime tools with in/out flags, voice over, text-to-speech, subtitles and MP4 render all work. See the roadmap below.
 
 ## Install
 
@@ -26,6 +26,12 @@ npm run dist       # build release/Stagehand-Setup-x.y.z.exe (on Windows)
 To publish a release, bump `version` in `package.json`, then push a tag: `git tag v0.2.0 && git push --tags`. GitHub Actions builds the installer and attaches it to a GitHub Release.
 
 `npm run icon` redraws the icon in `build/` (needs Python with Pillow).
+
+## Voice over, speech and subtitles
+
+- **Voice over** records from your microphone, starting at the playhead while the video plays (muted, so it stays out of the recording). Recordings are saved in `Documents\Stagehand\Recordings`.
+- **Speak** turns typed text into speech with the voices built into Windows (offline) and can add matching subtitles. Files go to `Documents\Stagehand\Speech`.
+- **Subtitles** can be typed in, imported from or exported to `.srt`, and are burned into the render.
 
 ## Keys
 
@@ -64,5 +70,5 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 2. Camera effects: depth of field, shake, lens, motion blur ✔
 3. Desktop dressing: taskbar, desktop icons, video wallpaper, setting changes ✔
 4. Pro timeline tools: blade, slip, retime, in/out flags ✔
-5. Audio and text: voice over, text-to-speech, subtitles
+5. Audio and text: voice over, text-to-speech, subtitles ✔
 6. Polish: guided tour, shortcuts panel, auto-update
