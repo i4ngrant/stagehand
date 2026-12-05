@@ -1,6 +1,7 @@
 // The project document: everything that is saved in a .stagehand file.
+// Positions are in canvas pixels; times are in seconds.
 
-export const FORMAT_VERSION = 1
+export const FORMAT_VERSION = 2
 
 export interface CanvasPreset {
   id: string
@@ -21,10 +22,92 @@ export const WALLPAPER_SWATCHES = [
   '#5a3a2a', '#525b6b', '#c9c6be', '#f2f1ec', '#2f9e55', '#1f5fd1',
 ]
 
+export const NOTE_COLORS = ['#ffe58a', '#ffc2a8', '#bfe8c4', '#bcd8ff', '#e3ccff', '#f4f2ee']
+
+export type Ease = 'linear' | 'easeInOut' | 'easeOut' | 'easeIn' | 'spring'
+
 export interface Camera {
   zoom: number
   centerX: number // 0..1 of canvas width
   centerY: number // 0..1 of canvas height
+}
+
+export interface CameraKey extends Camera {
+  id: string
+  time: number
+  ease: Ease // how the camera arrives at this key from the previous one
+}
+
+export type MediaKind = 'video' | 'image' | 'audio'
+
+export interface MediaItem {
+  id: string
+  name: string
+  kind: MediaKind
+  path: string
+  width: number
+  height: number
+  duration: number // seconds; 0 for images
+  hasAudio: boolean
+}
+
+export type Animation = 'pop' | 'fade' | 'slide' | 'zoom' | 'none'
+
+export interface Motion {
+  style: Animation
+  duration: number
+}
+
+export type WindowContent =
+  | { type: 'media'; mediaId: string }
+  | { type: 'note'; text: string; color: string }
+
+export type Chrome = 'light' | 'dark' | 'none'
+
+export interface WindowItem {
+  id: string
+  title: string
+  content: WindowContent
+  x: number // centre, before any drags
+  y: number
+  width: number // content width; height follows the content's aspect ratio
+  aspect: number // width / height of the content
+  start: number
+  end: number
+  mediaOffset: number // seconds into the video at the window's start
+  volume: number
+  chrome: Chrome
+  entrance: Motion
+  exit: Motion
+}
+
+export type CursorAction =
+  | { id: string; kind: 'move'; time: number; duration: number; x: number; y: number; ease: Ease }
+  | { id: string; kind: 'drag'; time: number; duration: number; windowId: string; x: number; y: number; ease: Ease }
+  | { id: string; kind: 'click'; time: number; duration: number }
+
+export interface CursorTrack {
+  visible: boolean
+  startX: number
+  startY: number
+  size: number
+  actions: CursorAction[]
+}
+
+export interface AudioClip {
+  id: string
+  mediaId: string
+  start: number
+  offset: number
+  duration: number
+  volume: number
+}
+
+export interface Shadows {
+  windows: 'default' | 'custom' | 'none'
+  blur: number
+  opacity: number
+  offsetY: number
 }
 
 export interface Project {
@@ -32,9 +115,14 @@ export interface Project {
   name: string
   canvas: { width: number; height: number; fps: number }
   wallpaper: { color: string }
-  camera: Camera
-  shadows: { windows: 'default' | 'custom' | 'none' }
-  durationSec: number
+  camera: Camera // used when there are no camera keys
+  cameraKeys: CameraKey[]
+  shadows: Shadows
+  media: MediaItem[]
+  windows: WindowItem[]
+  cursor: CursorTrack
+  audio: AudioClip[]
+  minDuration: number
 }
 
 export function newProject(): Project {
@@ -44,8 +132,13 @@ export function newProject(): Project {
     canvas: { width: 1920, height: 1080, fps: 60 },
     wallpaper: { color: WALLPAPER_SWATCHES[0] },
     camera: { zoom: 1, centerX: 0.5, centerY: 0.5 },
-    shadows: { windows: 'default' },
-    durationSec: 10,
+    cameraKeys: [],
+    shadows: { windows: 'default', blur: 40, opacity: 0.45, offsetY: 18 },
+    media: [],
+    windows: [],
+    cursor: { visible: true, startX: 1500, startY: 800, size: 1, actions: [] },
+    audio: [],
+    minDuration: 10,
   }
 }
 
@@ -61,6 +154,7 @@ export function deserialize(text: string): Project {
     throw new Error('This project was made with a newer version of Stagehand')
   }
   const d = newProject()
+  const shadows = typeof raw.shadows === 'object' ? raw.shadows : {}
   return {
     ...d,
     ...raw,
@@ -68,7 +162,13 @@ export function deserialize(text: string): Project {
     canvas: { ...d.canvas, ...raw.canvas },
     wallpaper: { ...d.wallpaper, ...raw.wallpaper },
     camera: { ...d.camera, ...raw.camera },
-    shadows: { ...d.shadows, ...raw.shadows },
+    shadows: { ...d.shadows, ...shadows },
+    cursor: { ...d.cursor, ...raw.cursor },
+    cameraKeys: raw.cameraKeys ?? [],
+    media: raw.media ?? [],
+    windows: raw.windows ?? [],
+    audio: raw.audio ?? [],
+    minDuration: raw.minDuration ?? raw.durationSec ?? d.minDuration,
   }
 }
 
@@ -80,4 +180,20 @@ export function presetFor(width: number, height: number): CanvasPreset | undefin
 export function fitRect(canvasW: number, canvasH: number, boxW: number, boxH: number) {
   const scale = Math.min(boxW / canvasW, boxH / canvasH)
   return { width: canvasW * scale, height: canvasH * scale, scale }
+}
+
+/** End of the last thing on the timeline, never shorter than minDuration. */
+export function projectDuration(p: Project): number {
+  let end = p.minDuration
+  for (const w of p.windows) end = Math.max(end, w.end)
+  for (const a of p.cursor.actions) end = Math.max(end, a.time + a.duration)
+  for (const k of p.cameraKeys) end = Math.max(end, k.time)
+  for (const c of p.audio) end = Math.max(end, c.start + c.duration)
+  return end
+}
+
+let counter = 0
+export function uid(prefix: string): string {
+  counter = (counter + 1) % 1e6
+  return `${prefix}_${Date.now().toString(36)}${counter.toString(36)}${Math.random().toString(36).slice(2, 6)}`
 }

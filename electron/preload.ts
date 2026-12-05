@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 contextBridge.exposeInMainWorld('stagehand', {
   openProject: (path?: string) => ipcRenderer.invoke('project:open', path),
@@ -7,4 +7,15 @@ contextBridge.exposeInMainWorld('stagehand', {
   writeAutosave: (text: string) => ipcRenderer.invoke('autosave:write', text),
   readAutosave: () => ipcRenderer.invoke('autosave:read'),
   launchFile: () => ipcRenderer.invoke('app:launchFile'),
+  autoRender: () => ipcRenderer.invoke('app:autoRender'),
+  startTime: () => ipcRenderer.invoke('app:startTime'),
+  quit: (code: number) => ipcRenderer.invoke('app:quit', code),
+  pickMedia: () => ipcRenderer.invoke('media:pick'),
+  probeMedia: (path: string) => ipcRenderer.invoke('media:probe', path),
+  pathForFile: (file: File) => webUtils.getPathForFile(file),
+  renderStart: (spec: unknown) => ipcRenderer.invoke('render:start', spec),
+  renderFrame: (frame: Uint8Array) => ipcRenderer.invoke('render:frame', frame),
+  renderFinish: () => ipcRenderer.invoke('render:finish'),
+  renderCancel: () => ipcRenderer.invoke('render:cancel'),
+  showItem: (path: string) => ipcRenderer.invoke('shell:showItem', path),
 })
