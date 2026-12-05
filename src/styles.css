@@ -156,3 +156,7 @@ button.danger { color: #f07b6c; }
 .progress div { height: 100%; background: var(--accent); transition: width 0.1s; }
 .path { word-break: break-all; }
 .error-log { background: var(--bg); padding: 8px; border-radius: 6px; max-height: 200px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+.effect-head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.effect-head input { width: auto; margin: 0; }
+.effect-head h3 { margin: 0 !important; }
+.effect:not(.on) h3 { color: var(--muted); font-weight: 500; }

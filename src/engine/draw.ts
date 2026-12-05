@@ -37,16 +37,74 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: Project, scene: Scen
   ctx.fillRect(0, 0, pixelW, pixelH)
 
   const m = cameraMatrix(p, scene, pixelW)
+  const rot = (scene.camera.rotation * Math.PI) / 180
+  const place = () => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    if (rot) {
+      ctx.translate(pixelW / 2, pixelH / 2)
+      ctx.rotate(rot)
+      ctx.translate(-pixelW / 2, -pixelH / 2)
+    }
+    ctx.transform(m.a, 0, 0, m.a, m.e, m.f)
+  }
+
+  // depth of field: everything except the focused window goes soft
+  const dof = p.effects.dof
+  const focusId = !dof.enabled ? null
+    : dof.focus === 'front' ? scene.windows[scene.windows.length - 1]?.win.id ?? null
+    : dof.focus
+  const blurPx = dof.blur * (pixelW / p.canvas.width)
+
   for (const ws of scene.windows) {
-    ctx.setTransform(m.a, 0, 0, m.a, m.e, m.f)
+    place()
+    ctx.filter = dof.enabled && ws.win.id !== focusId && blurPx > 0.3 ? `blur(${blurPx.toFixed(2)}px)` : 'none'
     drawWindow(ctx, p, ws, sources, m.a, opts.selectedWindow === ws.win.id)
   }
+  ctx.filter = 'none'
   if (scene.cursor.visible) {
-    ctx.setTransform(m.a, 0, 0, m.a, m.e, m.f)
+    place()
     drawCursor(ctx, p, scene.cursor.x, scene.cursor.y, scene.cursor.pressed)
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
+  if (p.effects.lens.enabled) drawLens(ctx, p)
+}
+
+let scratch: HTMLCanvasElement | null = null
+function scratchCanvas(w: number, h: number) {
+  if (!scratch) scratch = document.createElement('canvas')
+  if (scratch.width !== w || scratch.height !== h) { scratch.width = w; scratch.height = h }
+  return scratch
+}
+
+/** Lens: soft edges and a vignette, both strongest in the corners. */
+function drawLens(ctx: CanvasRenderingContext2D, p: Project) {
+  const { vignette, edgeBlur } = p.effects.lens
+  const w = ctx.canvas.width, h = ctx.canvas.height
+  const r = Math.hypot(w, h) / 2
+  if (edgeBlur > 0) {
+    const s = scratchCanvas(w, h)
+    const sc = s.getContext('2d')!
+    sc.globalCompositeOperation = 'copy'
+    sc.filter = `blur(${(edgeBlur * w / p.canvas.width).toFixed(2)}px)`
+    sc.drawImage(ctx.canvas, 0, 0)
+    sc.filter = 'none'
+    sc.globalCompositeOperation = 'destination-in'
+    const g = sc.createRadialGradient(w / 2, h / 2, r * 0.45, w / 2, h / 2, r)
+    g.addColorStop(0, 'rgba(0,0,0,0)')
+    g.addColorStop(1, 'rgba(0,0,0,1)')
+    sc.fillStyle = g
+    sc.fillRect(0, 0, w, h)
+    sc.globalCompositeOperation = 'source-over'
+    ctx.drawImage(s, 0, 0)
+  }
+  if (vignette > 0) {
+    const g = ctx.createRadialGradient(w / 2, h / 2, r * 0.35, w / 2, h / 2, r)
+    g.addColorStop(0, 'rgba(0,0,0,0)')
+    g.addColorStop(1, `rgba(0,0,0,${Math.min(1, vignette)})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+  }
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

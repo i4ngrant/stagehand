@@ -47,3 +47,11 @@ describe('undo history', () => {
     expect(undo(undo(undo(h))).present).toBe(1)
   })
 })
+
+describe('effects in older files', () => {
+  it('fill in with everything off', () => {
+    const p = deserialize(JSON.stringify({ version: 1 }))
+    expect(p.effects.dof.enabled).toBe(false)
+    expect(p.effects.motionBlur.samples).toBe(8)
+  })
+})

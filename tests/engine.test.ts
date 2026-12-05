@@ -127,3 +127,19 @@ describe('render audio', () => {
     expect(audioInputs(p)).toEqual([{ path: 'C:/clip.mp4', start: 1, offset: 3, duration: 5, volume: 1 }])
   })
 })
+
+describe('camera shake', () => {
+  it('does nothing when off and stays within its amount when on', async () => {
+    const { shaken } = await import('../src/engine/evaluate')
+    const p = newProject()
+    expect(shaken(p, p.camera, 3)).toEqual({ ...p.camera, rotation: 0 })
+    const on = { ...p, effects: { ...p.effects, shake: { enabled: true, amount: 10, speed: 1, rotation: 1 } } }
+    for (let t = 0; t < 20; t += 0.37) {
+      const c = shaken(on, p.camera, t)
+      expect(Math.abs(c.centerX - 0.5) * p.canvas.width).toBeLessThanOrEqual(10.0001)
+      expect(Math.abs(c.rotation)).toBeLessThanOrEqual(1.0001)
+    }
+    // repeatable: the same time gives the same wobble, so renders match previews
+    expect(shaken(on, p.camera, 4.2)).toEqual(shaken(on, p.camera, 4.2))
+  })
+})

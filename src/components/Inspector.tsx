@@ -8,6 +8,7 @@ import {
   Animation, CANVAS_PRESETS, Chrome, CursorAction, Ease, NOTE_COLORS, Project, presetFor, WALLPAPER_SWATCHES, WindowItem,
 } from '../state/project'
 import { NumberField, Segmented } from './Field'
+import EffectsPanel from './EffectsPanel'
 
 const pct = (v: number) => (v * 100).toFixed(1)
 const sec = (v: number) => v.toFixed(2)
@@ -137,6 +138,8 @@ function ProjectInspector() {
           </>
         )}
       </section>
+
+      <EffectsPanel />
 
       <section>
         <h3>Cursor</h3>

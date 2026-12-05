@@ -147,9 +147,13 @@ export interface WindowState {
   mediaTime: number // where its video should be
 }
 
+export interface SceneCamera extends Camera {
+  rotation: number // degrees, from shake
+}
+
 export interface Scene {
   t: number
-  camera: Camera
+  camera: SceneCamera
   windows: WindowState[]
   cursor: CursorState
 }
@@ -175,5 +179,25 @@ export function evaluate(p: Project, t: number): Scene {
       mediaTime: w.mediaOffset + (t - w.start),
     })
   }
-  return { t, camera: cameraAt(p, t), windows, cursor }
+  return { t, camera: shaken(p, cameraAt(p, t), t), windows, cursor }
+}
+
+// ---------- camera shake ----------
+
+/** Smooth, repeatable wobble in -1..1 (sum of detuned sines, so it never visibly loops). */
+export function wobble(t: number, seed: number): number {
+  const a = Math.sin(t * 2.1 + seed * 1.7) * 0.5
+  const b = Math.sin(t * 4.7 + seed * 3.1) * 0.3
+  const c = Math.sin(t * 9.3 + seed * 5.3) * 0.2
+  return a + b + c
+}
+
+export function shaken(p: Project, cam: Camera, t: number): SceneCamera {
+  const s = p.effects.shake
+  if (!s.enabled || s.amount <= 0) return { ...cam, rotation: 0 }
+  const k = t * s.speed * Math.PI
+  // amount is in canvas pixels at 1× zoom; divide by zoom so a close-up doesn't shake wildly
+  const dx = (wobble(k, 1) * s.amount) / cam.zoom / p.canvas.width
+  const dy = (wobble(k, 2) * s.amount) / cam.zoom / p.canvas.height
+  return { ...cam, centerX: cam.centerX + dx, centerY: cam.centerY + dy, rotation: wobble(k, 3) * s.rotation }
 }

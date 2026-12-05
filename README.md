@@ -4,7 +4,7 @@ A Windows desktop app for making window-animation videos. Your footage pops onto
 
 Built with Electron, React and TypeScript.
 
-> **Status: Phase 0.** The app installs and opens, with the editor layout, canvas and wallpaper settings, camera zoom/centre, undo/redo, and project save/open with autosave. Windows, cursor, timeline editing and MP4 render arrive in Phase 1. See the roadmap below.
+> **Status: Phase 2 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects (depth of field, shake, lens, motion blur) and MP4 render all work. See the roadmap below.
 
 ## Install
 
@@ -51,8 +51,8 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 ## Roadmap
 
 0. Installable skeleton ✔
-1. MVP: media pool, animated windows, cursor moves and drags, camera keyframes, timeline editing, MP4 render
-2. Camera effects: depth of field, shake, lens, motion blur
+1. MVP: media pool, animated windows, cursor moves and drags, camera keyframes, timeline editing, MP4 render ✔
+2. Camera effects: depth of field, shake, lens, motion blur ✔
 3. Desktop dressing: taskbar, desktop icons, video wallpaper, setting changes
 4. Pro timeline tools: blade, slip, retime, in/out flags
 5. Audio and text: voice over, text-to-speech, subtitles

@@ -110,6 +110,20 @@ export interface Shadows {
   offsetY: number
 }
 
+export interface Effects {
+  dof: { enabled: boolean; blur: number; focus: 'front' | string } // focus: frontmost window or a window id
+  shake: { enabled: boolean; amount: number; speed: number; rotation: number }
+  lens: { enabled: boolean; vignette: number; edgeBlur: number }
+  motionBlur: { enabled: boolean; shutter: number; samples: number }
+}
+
+export const defaultEffects = (): Effects => ({
+  dof: { enabled: false, blur: 8, focus: 'front' },
+  shake: { enabled: false, amount: 6, speed: 1.2, rotation: 0.3 },
+  lens: { enabled: false, vignette: 0.35, edgeBlur: 0 },
+  motionBlur: { enabled: false, shutter: 0.5, samples: 8 },
+})
+
 export interface Project {
   version: number
   name: string
@@ -122,6 +136,7 @@ export interface Project {
   windows: WindowItem[]
   cursor: CursorTrack
   audio: AudioClip[]
+  effects: Effects
   minDuration: number
 }
 
@@ -138,6 +153,7 @@ export function newProject(): Project {
     windows: [],
     cursor: { visible: true, startX: 1500, startY: 800, size: 1, actions: [] },
     audio: [],
+    effects: defaultEffects(),
     minDuration: 10,
   }
 }
@@ -163,6 +179,12 @@ export function deserialize(text: string): Project {
     wallpaper: { ...d.wallpaper, ...raw.wallpaper },
     camera: { ...d.camera, ...raw.camera },
     shadows: { ...d.shadows, ...shadows },
+    effects: {
+      dof: { ...d.effects.dof, ...raw.effects?.dof },
+      shake: { ...d.effects.shake, ...raw.effects?.shake },
+      lens: { ...d.effects.lens, ...raw.effects?.lens },
+      motionBlur: { ...d.effects.motionBlur, ...raw.effects?.motionBlur },
+    },
     cursor: { ...d.cursor, ...raw.cursor },
     cameraKeys: raw.cameraKeys ?? [],
     media: raw.media ?? [],

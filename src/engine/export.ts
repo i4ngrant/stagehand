@@ -55,6 +55,9 @@ export async function renderProject(
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const acc = document.createElement('canvas')
+  acc.width = width
+  acc.height = height
 
   try {
     for (let i = 0; i < total; i++) {
@@ -64,7 +67,7 @@ export async function renderProject(
       }
       const scene = evaluate(p, i / fps)
       await lib.seekExact(p, scene)
-      drawScene(ctx, p, scene, lib)
+      drawFrame(ctx, p, i / fps, lib, acc)
       const data = ctx.getImageData(0, 0, width, height).data
       await api.renderFrame(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
       onProgress({ frame: i + 1, total })
@@ -76,4 +79,29 @@ export async function renderProject(
     lib.sync([])
   }
   return api.renderFinish()
+}
+
+/**
+ * One output frame. With motion blur on, several moments across the shutter are drawn
+ * and averaged, so fast moves smear the way a real camera would.
+ * Videos stay on the frame's own time; only the motion is sampled.
+ */
+export function drawFrame(ctx: CanvasRenderingContext2D, p: Project, t: number, lib: MediaLibrary, acc: HTMLCanvasElement) {
+  const mb = p.effects.motionBlur
+  const n = mb.enabled ? Math.max(2, Math.min(32, Math.round(mb.samples))) : 1
+  if (n === 1) {
+    drawScene(ctx, p, evaluate(p, t), lib)
+    return
+  }
+  const span = Math.max(0, Math.min(1, mb.shutter)) / p.canvas.fps
+  const actx = acc.getContext('2d')!
+  for (let i = 0; i < n; i++) {
+    const ti = Math.max(0, t + (i / (n - 1) - 0.5) * span)
+    drawScene(ctx, p, evaluate(p, ti), lib)
+    actx.globalAlpha = 1 / (i + 1) // running average
+    actx.drawImage(ctx.canvas, 0, 0)
+  }
+  actx.globalAlpha = 1
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(acc, 0, 0)
 }
