@@ -4,7 +4,7 @@ A Windows desktop app for making window-animation videos. Your footage pops onto
 
 Built with Electron, React and TypeScript.
 
-> **Status: Phase 5 of 6.** Animated windows, one cursor that moves and drags them, camera keyframes, a multi-track timeline, camera effects, a dressed desktop (taskbar, icons, image or video wallpaper, timed setting changes), blade/slip/retime tools with in/out flags, voice over, text-to-speech, subtitles and MP4 render all work. See the roadmap below.
+> **Status: all six planned phases are built (v0.9.0).** It hasn't had much real-world use on Windows yet, so expect rough edges. Press `?` in the app for shortcuts and to replay the tour.
 
 ## Install
 
@@ -47,6 +47,7 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 | `V` `B` `Y` `R` | Select, blade, slip, retime tools |
 | `I` / `O` / `Alt+X` | Set in flag / out flag / clear flags |
 | `Delete` | Delete the selection |
+| `?` | Shortcuts and tour |
 | Alt while dragging | Don't snap |
 | Ctrl+scroll on the timeline | Zoom the timeline |
 
@@ -71,4 +72,4 @@ To publish a release, bump `version` in `package.json`, then push a tag: `git ta
 3. Desktop dressing: taskbar, desktop icons, video wallpaper, setting changes ✔
 4. Pro timeline tools: blade, slip, retime, in/out flags ✔
 5. Audio and text: voice over, text-to-speech, subtitles ✔
-6. Polish: guided tour, shortcuts panel, auto-update
+6. Polish: guided tour, shortcuts panel, resizable timeline ✔ (auto-update is left out while the repo is private: the app couldn't reach private releases without a token)

@@ -11,6 +11,7 @@ interface Props {
   onOpen(): void
   onSave(): void
   onRender(): void
+  onHelp(): void
   project: Project
 }
 
@@ -36,6 +37,7 @@ export default function TopBar(p: Props) {
       <span className={p.dirty ? 'save-state unsaved' : 'save-state'}>{p.dirty ? '● Unsaved' : '● Saved'}</span>
       <div className="spacer" />
       <span className="muted small">{preset ? preset.label : `Custom ${width}×${height}`}</span>
+      <button className="icon" title="Shortcuts and tour (?)" onClick={p.onHelp}>?</button>
       <button className="primary" onClick={p.onRender} title="Render to MP4">Render</button>
     </header>
   )

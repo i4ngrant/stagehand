@@ -68,7 +68,7 @@ const SETTING_NAMES: Record<string, string> = {
 }
 export const settingLabel = (v: object) => Object.keys(v).map((k) => SETTING_NAMES[k] ?? k).join(', ') || 'Setting change'
 
-export default function Timeline() {
+export default function Timeline({ height }: { height: number }) {
   const ed = useEditor()
   const { project, selection, time } = ed
   const duration = projectDuration(project)
@@ -245,7 +245,7 @@ export default function Timeline() {
   const winName = (id: string) => project.windows.find((w) => w.id === id)?.title ?? '?'
 
   return (
-    <footer className="timeline">
+    <footer className="timeline" style={{ height }}>
       <div className="timeline-tools">
         <span className="panel-title">Timeline</span>
         <div className="group">

@@ -11,6 +11,8 @@ import Stage from './components/Stage'
 import Inspector from './components/Inspector'
 import Timeline from './components/Timeline'
 import RenderDialog, { RenderState } from './components/RenderDialog'
+import Tour, { tourDone } from './components/Tour'
+import Shortcuts from './components/Shortcuts'
 
 const AUTOSAVE_MS = 3000
 
@@ -25,6 +27,10 @@ export default function App() {
   const [loop, setLoop] = useState(true)
   const [render, setRender] = useState<RenderState | null>(null)
   const cancelRender = useRef(false)
+  const [tour, setTour] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
+  const [timelineH, setTimelineH] = useState(() => Number(localStorage.getItem('stagehand.timelineH')) || 280)
+  const resizing = useRef<{ y0: number; h0: number } | null>(null)
   const lastAutosave = useRef('')
   const library = useMemo(() => new MediaLibrary(), [])
 
@@ -58,9 +64,14 @@ export default function App() {
     setPlaying(false)
   }, [])
 
-  const newFile = useCallback(() => load(newProject(), null, true), [load])
+  const dirtyRef = useRef(false)
+  dirtyRef.current = dirty
+  const okToDiscard = () => !dirtyRef.current || window.confirm('Discard unsaved changes to this project?')
+
+  const newFile = useCallback(() => { if (okToDiscard()) load(newProject(), null, true) }, [load])
 
   const open = useCallback(async (path?: string) => {
+    if (!path && !okToDiscard()) return
     const res = await window.stagehand?.openProject(path)
     if (!res) return
     try {
@@ -130,6 +141,7 @@ export default function App() {
         setTimeRaw(await api!.startTime())
         return
       }
+      if (!tourDone()) setTour(true)
       const restored = await window.stagehand?.readAutosave()
       if (!restored) return
       try {
@@ -199,7 +211,8 @@ export default function App() {
         else if (!typing && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); setHistory(redo) }
         return
       }
-      if (typing || render) return
+      if (typing || render || tour || keysOpen) return
+      if (e.key === '?') { setKeysOpen(true); return }
       const frame = 1 / project.canvas.fps
       if (e.key === ' ') { e.preventDefault(); setPlaying((v) => !v) }
       else if (e.key === 'Home') setTimeRaw(0)
@@ -213,7 +226,24 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [save, open, newFile, importFiles, selection, update, duration, project.canvas.fps, render])
+  }, [save, open, newFile, importFiles, selection, update, duration, project.canvas.fps, render, tour, keysOpen])
+
+  useEffect(() => {
+    const move = (e: MouseEvent) => {
+      const r = resizing.current
+      if (!r) return
+      setTimelineH(Math.min(window.innerHeight - 300, Math.max(150, r.h0 + r.y0 - e.clientY)))
+    }
+    const up = () => {
+      if (!resizing.current) return
+      resizing.current = null
+      document.body.classList.remove('resizing')
+      setTimelineH((h) => { localStorage.setItem('stagehand.timelineH', String(h)); return h })
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+  }, [])
 
   const name = filePath ? filePath.split(/[\\/]/).pop()!.replace(/\.stagehand$/i, '') : project.name
 
@@ -238,6 +268,7 @@ export default function App() {
           onOpen={() => open()}
           onSave={() => save(false)}
           onRender={startRender}
+          onHelp={() => setKeysOpen(true)}
           project={project}
         />
         <div className="workspace">
@@ -245,7 +276,11 @@ export default function App() {
           <Stage loop={loop} setLoop={setLoop} />
           <Inspector />
         </div>
-        <Timeline />
+        <div className="resize-handle" title="Drag to resize the timeline"
+          onMouseDown={(e) => { resizing.current = { y0: e.clientY, h0: timelineH }; document.body.classList.add('resizing') }} />
+        <Timeline height={timelineH} />
+        {tour && <Tour onClose={() => setTour(false)} />}
+        {keysOpen && <Shortcuts onClose={() => setKeysOpen(false)} onTour={() => { setKeysOpen(false); setTour(true) }} />}
         {toast && <div className="toast" onClick={() => setToast(null)}>{toast}</div>}
         {render && (
           <RenderDialog

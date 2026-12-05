@@ -1,7 +1,7 @@
 {
   "name": "stagehand",
   "productName": "Stagehand",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "description": "Make window-animation videos: footage pops onto a desktop, a cursor moves it around, the camera follows.",
   "author": "Ian Grant",
   "private": true,
