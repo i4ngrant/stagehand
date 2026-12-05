@@ -105,9 +105,49 @@ export interface AudioClip {
 
 export interface Shadows {
   windows: 'default' | 'custom' | 'none'
+  icons: boolean
+  taskbar: boolean
   blur: number
   opacity: number
   offsetY: number
+}
+
+export type IconKind = 'folder' | 'file' | 'trash' | 'app' | 'image'
+
+export interface DesktopIcon {
+  id: string
+  label: string
+  kind: IconKind
+  color: string
+  mediaId?: string // for kind 'image'
+}
+
+export interface Desktop {
+  taskbar: { visible: boolean; position: 'bottom' | 'top'; style: 'light' | 'dark'; height: number; clock: string; showWindows: boolean }
+  icons: { visible: boolean; scale: number; margin: number; gap: number; items: DesktopIcon[] }
+}
+
+export const defaultDesktop = (): Desktop => ({
+  taskbar: { visible: false, position: 'bottom', style: 'dark', height: 56, clock: '9:41', showWindows: true },
+  icons: { visible: true, scale: 1, margin: 24, gap: 6, items: [] },
+})
+
+/** What a setting change can change. Numbers and colours blend over the change's duration. */
+export interface SettingValues {
+  wallpaperColor?: string
+  taskbar?: boolean
+  icons?: boolean
+  cursor?: boolean
+  dofBlur?: number
+  shake?: number
+  vignette?: number
+}
+
+export interface SettingChange {
+  id: string
+  time: number
+  duration: number
+  values: SettingValues
 }
 
 export interface Effects {
@@ -128,7 +168,9 @@ export interface Project {
   version: number
   name: string
   canvas: { width: number; height: number; fps: number }
-  wallpaper: { color: string }
+  wallpaper: { color: string; mediaId?: string }
+  desktop: Desktop
+  settingChanges: SettingChange[]
   camera: Camera // used when there are no camera keys
   cameraKeys: CameraKey[]
   shadows: Shadows
@@ -146,9 +188,11 @@ export function newProject(): Project {
     name: 'Untitled',
     canvas: { width: 1920, height: 1080, fps: 60 },
     wallpaper: { color: WALLPAPER_SWATCHES[0] },
+    desktop: defaultDesktop(),
+    settingChanges: [],
     camera: { zoom: 1, centerX: 0.5, centerY: 0.5 },
     cameraKeys: [],
-    shadows: { windows: 'default', blur: 40, opacity: 0.45, offsetY: 18 },
+    shadows: { windows: 'default', icons: true, taskbar: true, blur: 40, opacity: 0.45, offsetY: 18 },
     media: [],
     windows: [],
     cursor: { visible: true, startX: 1500, startY: 800, size: 1, actions: [] },
@@ -179,6 +223,11 @@ export function deserialize(text: string): Project {
     wallpaper: { ...d.wallpaper, ...raw.wallpaper },
     camera: { ...d.camera, ...raw.camera },
     shadows: { ...d.shadows, ...shadows },
+    desktop: {
+      taskbar: { ...d.desktop.taskbar, ...raw.desktop?.taskbar },
+      icons: { ...d.desktop.icons, ...raw.desktop?.icons },
+    },
+    settingChanges: raw.settingChanges ?? [],
     effects: {
       dof: { ...d.effects.dof, ...raw.effects?.dof },
       shake: { ...d.effects.shake, ...raw.effects?.shake },
@@ -211,6 +260,7 @@ export function projectDuration(p: Project): number {
   for (const a of p.cursor.actions) end = Math.max(end, a.time + a.duration)
   for (const k of p.cameraKeys) end = Math.max(end, k.time)
   for (const c of p.audio) end = Math.max(end, c.start + c.duration)
+  for (const c of p.settingChanges) end = Math.max(end, c.time + c.duration)
   return end
 }
 

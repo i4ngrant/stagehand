@@ -160,3 +160,9 @@ button.danger { color: #f07b6c; }
 .effect-head input { width: auto; margin: 0; }
 .effect-head h3 { margin: 0 !important; }
 .effect:not(.on) h3 { color: var(--muted); font-weight: 500; }
+.block.setting { background: #2f4d5c; border-color: #3f6a7e; }
+.row.center { align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.mini-color { width: 28px !important; height: 26px; padding: 1px !important; flex: none; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.setting-row .field, .setting-row .segmented { max-width: 130px; }

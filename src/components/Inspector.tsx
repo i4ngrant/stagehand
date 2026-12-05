@@ -2,13 +2,15 @@ import React from 'react'
 import { useEditor } from '../editor'
 import { cameraAt, windowSize } from '../engine/evaluate'
 import {
-  addCameraKey, addDrag, removeSelection, restack, updateAction, updateAudio, updateKey, updateWindow,
+  addCameraKey, addDrag, addSettingChange, removeSelection, restack, updateAction, updateAudio, updateKey, updateSetting, updateWindow,
 } from '../state/edit'
 import {
-  Animation, CANVAS_PRESETS, Chrome, CursorAction, Ease, NOTE_COLORS, Project, presetFor, WALLPAPER_SWATCHES, WindowItem,
+  Animation, CANVAS_PRESETS, Chrome, CursorAction, Ease, NOTE_COLORS, Project, presetFor, SettingValues, WindowItem,
 } from '../state/project'
 import { NumberField, Segmented } from './Field'
 import EffectsPanel from './EffectsPanel'
+import DesktopPanel from './DesktopPanel'
+import { settingLabel } from './Timeline'
 
 const pct = (v: number) => (v * 100).toFixed(1)
 const sec = (v: number) => v.toFixed(2)
@@ -51,6 +53,8 @@ export default function Inspector() {
     body = a ? <ActionInspector a={a} /> : <ProjectInspector />
   } else if (selection?.kind === 'key') {
     body = project.cameraKeys.some((k) => k.id === selection.id) ? <KeyInspector id={selection.id} /> : <ProjectInspector />
+  } else if (selection?.kind === 'setting') {
+    body = project.settingChanges.some((c) => c.id === selection.id) ? <SettingInspector id={selection.id} /> : <ProjectInspector />
   } else if (selection?.kind === 'audio') {
     body = project.audio.some((c) => c.id === selection.id) ? <AudioInspector id={selection.id} /> : <ProjectInspector />
   } else {
@@ -82,8 +86,8 @@ function DeleteButton() {
 // ---------- project ----------
 
 function ProjectInspector() {
-  const { project, update, time } = useEditor()
-  const { canvas, camera, wallpaper, shadows, cursor } = project
+  const { project, update, time, select } = useEditor()
+  const { canvas, camera, shadows, cursor } = project
   const preset = presetFor(canvas.width, canvas.height)
   const hasKeys = project.cameraKeys.length > 0
   const cam = cameraAt(project, time)
@@ -165,6 +169,16 @@ function ProjectInspector() {
           value={shadows.windows}
           onChange={(v) => update((s) => ({ ...s, shadows: { ...s.shadows, windows: v } }))}
         />
+        <div className="row">
+          <label className="check grow">
+            <input type="checkbox" checked={shadows.icons} onChange={(e) => update((s) => ({ ...s, shadows: { ...s.shadows, icons: e.target.checked } }))} />
+            Icons
+          </label>
+          <label className="check grow">
+            <input type="checkbox" checked={shadows.taskbar} onChange={(e) => update((s) => ({ ...s, shadows: { ...s.shadows, taskbar: e.target.checked } }))} />
+            Taskbar
+          </label>
+        </div>
         {shadows.windows === 'custom' && (
           <>
             <NumberField label="Blur" value={shadows.blur} min={0} max={300} suffix="px"
@@ -179,20 +193,16 @@ function ProjectInspector() {
         )}
       </section>
 
+      <DesktopPanel />
+
       <section>
-        <h3>Wallpaper</h3>
-        <div className="swatches">
-          {WALLPAPER_SWATCHES.map((c) => (
-            <button key={c} className={c === wallpaper.color ? 'swatch on' : 'swatch'} style={{ background: c }} title={c}
-              onClick={() => update((s) => ({ ...s, wallpaper: { ...s.wallpaper, color: c } }))} />
-          ))}
-        </div>
-        <label className="field">
-          <span className="field-label">Colour</span>
-          <input type="color" value={wallpaper.color}
-            onChange={(e) => update((s) => ({ ...s, wallpaper: { ...s.wallpaper, color: e.target.value } }))} />
-          <span className="mono small">{wallpaper.color}</span>
-        </label>
+        <h3>Setting change</h3>
+        <div className="muted small">Blend the wallpaper, taskbar, icons, cursor or effects to new values partway through.</div>
+        <button className="wide" onClick={() => {
+          const [q, id] = addSettingChange(project, time)
+          update(() => q)
+          select({ kind: 'setting', id })
+        }}>+ Add setting change at playhead</button>
       </section>
     </>
   )
@@ -408,6 +418,71 @@ function AudioInspector({ id }: { id: string }) {
         </div>
         <NumberField label="Starts at" value={c.offset} min={0} max={m?.duration || 3600} step={0.1} suffix="s" format={sec} onChange={(v) => set({ offset: v })} />
         <NumberField label="Volume" value={c.volume * 100} min={0} max={200} step={5} suffix="%" onChange={(v) => set({ volume: v / 100 })} />
+      </section>
+      <DeleteButton />
+    </>
+  )
+}
+
+// ---------- setting change ----------
+
+type SettingKey = keyof SettingValues
+
+function SettingInspector({ id }: { id: string }) {
+  const ed = useEditor()
+  const c = ed.project.settingChanges.find((x) => x.id === id)!
+  const set = (patch: Record<string, unknown>) => ed.update((p) => updateSetting(p, id, patch))
+  const setValue = (k: SettingKey, v: SettingValues[SettingKey] | undefined) => {
+    const values: SettingValues = { ...c.values }
+    if (v === undefined) delete values[k]
+    else (values as Record<string, unknown>)[k] = v
+    set({ values })
+  }
+  const p = ed.project
+  const rows: { k: SettingKey; label: string; def: SettingValues[SettingKey] }[] = [
+    { k: 'wallpaperColor', label: 'Wallpaper colour', def: p.wallpaper.color },
+    { k: 'taskbar', label: 'Taskbar', def: !p.desktop.taskbar.visible },
+    { k: 'icons', label: 'Desktop icons', def: !p.desktop.icons.visible },
+    { k: 'cursor', label: 'Cursor', def: !p.cursor.visible },
+    { k: 'dofBlur', label: 'Focus blur', def: p.effects.dof.blur || 8 },
+    { k: 'shake', label: 'Shake', def: p.effects.shake.amount || 6 },
+    { k: 'vignette', label: 'Vignette', def: p.effects.lens.vignette || 0.35 },
+  ]
+  return (
+    <>
+      <Header title={`Setting change: ${settingLabel(c.values)}`} onBack={() => ed.select(null)} />
+      <section>
+        <div className="row">
+          <NumberField label="At" value={c.time} min={0} step={0.1} suffix="s" format={sec} onChange={(v) => set({ time: v })} />
+          <NumberField label="Blend" value={c.duration} min={0} max={30} step={0.1} suffix="s" format={sec} onChange={(v) => set({ duration: v })} />
+        </div>
+        <div className="muted small">Tick what changes. Everything else stays as it was.</div>
+      </section>
+      <section>
+        {rows.map(({ k, label, def }) => {
+          const on = c.values[k] !== undefined
+          const v = c.values[k]
+          return (
+            <div key={k} className="setting-row">
+              <label className="check">
+                <input type="checkbox" checked={on} onChange={(e) => setValue(k, e.target.checked ? def : undefined)} />
+                {label}
+              </label>
+              {on && typeof v === 'boolean' && (
+                <Segmented options={[{ value: 'on', label: 'Show' }, { value: 'off', label: 'Hide' }]} value={v ? 'on' : 'off'}
+                  onChange={(x) => setValue(k, x === 'on')} />
+              )}
+              {on && typeof v === 'string' && (
+                <input type="color" className="mini-color" value={v} onChange={(e) => setValue(k, e.target.value)} />
+              )}
+              {on && typeof v === 'number' && (
+                k === 'vignette'
+                  ? <NumberField label="" value={v * 100} min={0} max={100} suffix="%" onChange={(x) => setValue(k, x / 100)} />
+                  : <NumberField label="" value={v} min={0} max={200} suffix="px" onChange={(x) => setValue(k, x)} />
+              )}
+            </div>
+          )
+        })}
       </section>
       <DeleteButton />
     </>

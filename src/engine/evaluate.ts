@@ -2,6 +2,7 @@
 // Preview, render and tests all go through this, so what you see is what renders.
 
 import { Animation, Camera, CameraKey, CursorAction, Ease, Motion, Project, WindowItem } from '../state/project'
+import { LiveSettings, settingsAt } from './settings'
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p
@@ -156,6 +157,7 @@ export interface Scene {
   camera: SceneCamera
   windows: WindowState[]
   cursor: CursorState
+  settings: LiveSettings
 }
 
 export function isVisible(w: WindowItem, t: number) {
@@ -179,7 +181,9 @@ export function evaluate(p: Project, t: number): Scene {
       mediaTime: w.mediaOffset + (t - w.start),
     })
   }
-  return { t, camera: shaken(p, cameraAt(p, t), t), windows, cursor }
+  const settings = settingsAt(p, t)
+  const cam = shaken({ ...p, effects: settings.fx }, cameraAt(p, t), t)
+  return { t, camera: cam, windows, cursor: { ...cursor, visible: settings.cursor > 0.01 }, settings }
 }
 
 // ---------- camera shake ----------

@@ -58,6 +58,8 @@ export class MediaLibrary implements Sources {
       if (ws.win.content.type !== 'media' || want.has(ws.win.content.mediaId)) continue
       want.set(ws.win.content.mediaId, { time: ws.mediaTime, volume: ws.win.volume })
     }
+    const wp = p.wallpaper.mediaId ? this.items.get(p.wallpaper.mediaId) : undefined
+    if (wp?.kind === 'video' && wp.duration > 0) want.set(wp.id, { time: scene.t % wp.duration, volume: 0 })
     for (const c of p.audio) {
       if (scene.t >= c.start && scene.t < c.start + c.duration && !want.has(c.mediaId)) {
         want.set(c.mediaId, { time: c.offset + scene.t - c.start, volume: c.volume })

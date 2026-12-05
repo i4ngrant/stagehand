@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../editor'
-import { SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateWindow } from '../state/edit'
+import { SelKind, snapPoints, snapTime, updateAction, updateAudio, updateKey, updateSetting, updateWindow } from '../state/edit'
 import { Project, projectDuration } from '../state/project'
 
 const HEAD_W = 150
@@ -29,6 +29,7 @@ function span(p: Project, kind: SelKind, id: string) {
   if (kind === 'window') { const w = p.windows.find((x) => x.id === id)!; return { start: w.start, end: w.end, offset: w.mediaOffset } }
   if (kind === 'action') { const a = p.cursor.actions.find((x) => x.id === id)!; return { start: a.time, end: a.time + a.duration, offset: 0 } }
   if (kind === 'key') { const k = p.cameraKeys.find((x) => x.id === id)!; return { start: k.time, end: k.time, offset: 0 } }
+  if (kind === 'setting') { const c = p.settingChanges.find((x) => x.id === id)!; return { start: c.time, end: c.time + c.duration, offset: 0 } }
   const c = p.audio.find((x) => x.id === id)!
   return { start: c.start, end: c.start + c.duration, offset: c.offset }
 }
@@ -37,8 +38,14 @@ function applySpan(p: Project, kind: SelKind, id: string, start: number, end: nu
   if (kind === 'window') return updateWindow(p, id, { start, end, mediaOffset: offset })
   if (kind === 'action') return updateAction(p, id, { time: start, duration: end - start })
   if (kind === 'key') return updateKey(p, id, { time: start })
+  if (kind === 'setting') return updateSetting(p, id, { time: start, duration: end - start })
   return updateAudio(p, id, { start, duration: end - start, offset })
 }
+
+const SETTING_NAMES: Record<string, string> = {
+  wallpaperColor: 'Wallpaper', taskbar: 'Taskbar', icons: 'Icons', cursor: 'Cursor', dofBlur: 'Focus blur', shake: 'Shake', vignette: 'Vignette',
+}
+export const settingLabel = (v: object) => Object.keys(v).map((k) => SETTING_NAMES[k] ?? k).join(', ') || 'Setting change'
 
 export default function Timeline() {
   const ed = useEditor()
@@ -204,6 +211,14 @@ export default function Timeline() {
                 block('action', a.id, a.time, a.time + a.duration,
                   a.kind === 'drag' ? `Drag ${winName(a.windowId)}` : a.kind === 'move' ? 'Move' : 'Click',
                   `cursor ${a.kind}`, false))}
+            </div>
+          </div>
+
+          <div className="t-row">
+            <div className="t-head"><span className="glyph">⚙</span> Settings</div>
+            <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+              {project.settingChanges.map((c) =>
+                block('setting', c.id, c.time, c.time + c.duration, settingLabel(c.values), 'setting', false))}
             </div>
           </div>
 

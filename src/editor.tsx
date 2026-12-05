@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import { Project } from './state/project'
+import { MediaItem, Project } from './state/project'
 import { Selection } from './state/edit'
 import { MediaLibrary } from './engine/media'
 
@@ -18,7 +18,7 @@ export interface Editor {
   playing: boolean
   setPlaying(v: boolean): void
   library: MediaLibrary
-  importFiles(paths: string[], at?: { x: number; y: number }): Promise<void>
+  importFiles(paths: string[], at?: { x: number; y: number }): Promise<MediaItem[]>
   notify(msg: string): void
 }
 

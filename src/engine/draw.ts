@@ -2,6 +2,7 @@
 
 import { Project, WindowItem } from '../state/project'
 import { Scene, windowSize, WindowState } from './evaluate'
+import { drawIcons, drawTaskbar, drawWallpaperMedia } from './desktop'
 
 export interface Sources {
   /** A drawable frame for this media, or null while it is still loading. */
@@ -33,7 +34,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: Project, scene: Scen
   const pixelH = ctx.canvas.height
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
-  ctx.fillStyle = p.wallpaper.color
+  ctx.fillStyle = scene.settings.wallpaperColor
   ctx.fillRect(0, 0, pixelW, pixelH)
 
   const m = cameraMatrix(p, scene, pixelW)
@@ -48,26 +49,37 @@ export function drawScene(ctx: CanvasRenderingContext2D, p: Project, scene: Scen
     ctx.transform(m.a, 0, 0, m.a, m.e, m.f)
   }
 
+  const fx = scene.settings.fx
   // depth of field: everything except the focused window goes soft
-  const dof = p.effects.dof
+  const dof = fx.dof
   const focusId = !dof.enabled ? null
     : dof.focus === 'front' ? scene.windows[scene.windows.length - 1]?.win.id ?? null
     : dof.focus
   const blurPx = dof.blur * (pixelW / p.canvas.width)
+  const soft = dof.enabled && blurPx > 0.3 ? `blur(${blurPx.toFixed(2)}px)` : 'none'
+
+  // the desktop sits behind every window, so it goes soft with depth of field too
+  place()
+  ctx.filter = soft
+  drawWallpaperMedia(ctx, p, sources)
+  drawIcons(ctx, p, scene, sources)
 
   for (const ws of scene.windows) {
     place()
-    ctx.filter = dof.enabled && ws.win.id !== focusId && blurPx > 0.3 ? `blur(${blurPx.toFixed(2)}px)` : 'none'
+    ctx.filter = ws.win.id !== focusId ? soft : 'none'
     drawWindow(ctx, p, ws, sources, m.a, opts.selectedWindow === ws.win.id)
   }
   ctx.filter = 'none'
+  place()
+  drawTaskbar(ctx, p, scene)
   if (scene.cursor.visible) {
     place()
+    ctx.globalAlpha = Math.min(1, scene.settings.cursor)
     drawCursor(ctx, p, scene.cursor.x, scene.cursor.y, scene.cursor.pressed)
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.globalAlpha = 1
-  if (p.effects.lens.enabled) drawLens(ctx, p)
+  if (fx.lens.enabled) drawLens(ctx, p, fx.lens)
 }
 
 let scratch: HTMLCanvasElement | null = null
@@ -78,8 +90,8 @@ function scratchCanvas(w: number, h: number) {
 }
 
 /** Lens: soft edges and a vignette, both strongest in the corners. */
-function drawLens(ctx: CanvasRenderingContext2D, p: Project) {
-  const { vignette, edgeBlur } = p.effects.lens
+function drawLens(ctx: CanvasRenderingContext2D, p: Project, lens: { vignette: number; edgeBlur: number }) {
+  const { vignette, edgeBlur } = lens
   const w = ctx.canvas.width, h = ctx.canvas.height
   const r = Math.hypot(w, h) / 2
   if (edgeBlur > 0) {

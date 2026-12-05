@@ -78,7 +78,7 @@ export default function App() {
 
   const importFiles = useCallback(async (paths: string[], at?: { x: number; y: number }) => {
     const api = window.stagehand
-    if (!api) return
+    if (!api) return []
     const items: MediaItem[] = []
     for (const path of paths) {
       const r = await api.probeMedia(path)
@@ -86,7 +86,7 @@ export default function App() {
       const name = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
       items.push({ id: uid('med'), name, kind: r.kind, path, width: r.width, height: r.height, duration: r.duration, hasAudio: r.hasAudio })
     }
-    if (!items.length) return
+    if (!items.length) return []
     let lastSel: Selection | null = null
     {
       const p = projectRef.current
@@ -108,6 +108,7 @@ export default function App() {
       update(() => next)
     }
     if (lastSel) setSelection(lastSel)
+    return items
   }, [update, notify, time])
 
   // On launch: open a project passed by Explorer, otherwise restore the last session.

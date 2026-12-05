@@ -1,9 +1,9 @@
 // Pure editing operations on a project. Each returns a new project.
 
 import { cameraAt, cursorAt, grabOffset } from '../engine/evaluate'
-import { AudioClip, CursorAction, MediaItem, NOTE_COLORS, Project, uid, WindowItem } from './project'
+import { AudioClip, CursorAction, MediaItem, NOTE_COLORS, Project, SettingChange, uid, WindowItem } from './project'
 
-export type SelKind = 'window' | 'action' | 'key' | 'audio'
+export type SelKind = 'window' | 'action' | 'key' | 'audio' | 'setting'
 export interface Selection { kind: SelKind; id: string }
 
 const round = (v: number, step = 0.01) => Math.round(v / step) * step
@@ -109,7 +109,18 @@ export function removeSelection(p: Project, sel: Selection): Project {
       return { ...p, cameraKeys: p.cameraKeys.filter((k) => k.id !== sel.id) }
     case 'audio':
       return { ...p, audio: p.audio.filter((c) => c.id !== sel.id) }
+    case 'setting':
+      return { ...p, settingChanges: p.settingChanges.filter((c) => c.id !== sel.id) }
   }
+}
+
+export function addSettingChange(p: Project, t: number): [Project, string] {
+  const c: SettingChange = { id: uid('set'), time: round(t), duration: 0.6, values: {} }
+  return [{ ...p, settingChanges: [...p.settingChanges, c] }, c.id]
+}
+
+export function updateSetting(p: Project, id: string, patch: Partial<SettingChange>): Project {
+  return { ...p, settingChanges: p.settingChanges.map((c) => (c.id === id ? { ...c, ...patch } : c)) }
 }
 
 export function updateWindow(p: Project, id: string, patch: Partial<WindowItem>): Project {
@@ -155,5 +166,6 @@ export function snapPoints(p: Project, exclude: string | null, playhead: number)
   for (const a of p.cursor.actions) if (a.id !== exclude) pts.push(a.time, a.time + a.duration)
   for (const k of p.cameraKeys) if (k.id !== exclude) pts.push(k.time)
   for (const c of p.audio) if (c.id !== exclude) pts.push(c.start, c.start + c.duration)
+  for (const c of p.settingChanges) if (c.id !== exclude) pts.push(c.time, c.time + c.duration)
   return pts
 }
