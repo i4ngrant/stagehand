@@ -15,7 +15,9 @@
     "test": "vitest run",
     "icon": "python tools/make_icon.py",
     "dist": "npm run build && electron-builder --win --publish never",
-    "release": "npm run build && electron-builder --win --publish always"
+    "release": "npm run build && electron-builder --win --publish always",
+    "build:web": "tsc --noEmit && vite build --outDir dist-web",
+    "preview:web": "vite preview --outDir dist-web"
   },
   "build": {
     "appId": "io.github.i4ngrant.stagehand",
@@ -69,7 +71,8 @@
     ]
   },
   "dependencies": {
-    "ffmpeg-static": "^5.3.0"
+    "ffmpeg-static": "^5.3.0",
+    "mediabunny": "^1.66.5"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -80,11 +83,11 @@
     "cross-env": "^10.1.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
-    "wait-on": "^9.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "wait-on": "^9.5.1"
   }
 }

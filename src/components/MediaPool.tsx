@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useEditor } from '../editor'
-import { fileUrl } from '../engine/media'
+import { mediaUrl } from '../engine/media'
 import { addAudioClip, addMediaWindow } from '../state/edit'
 import { MediaItem } from '../state/project'
 import { formatTime } from './Timeline'
@@ -61,8 +61,8 @@ export default function MediaPool() {
             title={`${m.path}\nDouble-click or drag onto the stage to use it`}
           >
             <div className="thumb">
-              {m.kind === 'image' && <img src={fileUrl(m.path)} alt="" />}
-              {m.kind === 'video' && <video src={`${fileUrl(m.path)}#t=0.5`} muted preload="metadata" />}
+              {m.kind === 'image' && <img src={mediaUrl(m.path)} alt="" />}
+              {m.kind === 'video' && <video src={`${mediaUrl(m.path)}#t=0.5`} muted preload="metadata" />}
               {m.kind === 'audio' && <span className="audio-glyph">♪</span>}
             </div>
             <div className="media-meta">

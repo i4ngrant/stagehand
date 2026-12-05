@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 contextBridge.exposeInMainWorld('stagehand', {
+  platform: 'desktop',
   openProject: (path?: string) => ipcRenderer.invoke('project:open', path),
   saveProject: (text: string, currentPath: string | null, saveAs: boolean) =>
     ipcRenderer.invoke('project:save', text, currentPath, saveAs),

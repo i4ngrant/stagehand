@@ -32,7 +32,10 @@ export default function VoiceTools() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-      const mr = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' })
+      // Chrome/Electron record WebM; iPhone Safari records MP4
+      const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/aac'].find((t) => MediaRecorder.isTypeSupported(t))
+      const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
+      const ext = (mr.mimeType || type || '').includes('mp4') ? 'mp4' : 'webm'
       const chunks: Blob[] = []
       const at = ed.time
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data)
@@ -40,7 +43,7 @@ export default function VoiceTools() {
         stream.getTracks().forEach((t) => t.stop())
         latest.current.setPlaying(false)
         const buf = new Uint8Array(await new Blob(chunks).arrayBuffer())
-        const path = await window.stagehand?.saveVoiceOver(buf, 'webm')
+        const path = await window.stagehand?.saveVoiceOver(buf, ext)
         if (path) await placeAudio(path, at)
       }
       recorder.current = mr
@@ -71,7 +74,9 @@ export default function VoiceTools() {
       ) : (
         <button className="rec" onClick={startRecording} title="Record a voice over from the playhead">● Voice over</button>
       )}
-      <button onClick={() => setSpeakOpen(true)} title="Turn text into speech with your computer's voices">🗣 Speak</button>
+      {window.stagehand?.platform !== 'web' && (
+        <button onClick={() => setSpeakOpen(true)} title="Turn text into speech with your computer's voices">🗣 Speak</button>
+      )}
       <button onClick={() => {
         const [q, id] = addSubtitle(ed.project, ed.time)
         ed.update(() => q)

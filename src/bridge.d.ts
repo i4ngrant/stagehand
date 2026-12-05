@@ -23,6 +23,7 @@ export interface RenderStartSpec {
 declare global {
   interface Window {
     stagehand?: {
+      platform?: 'desktop' | 'web'
       openProject(path?: string): Promise<{ path: string; text: string } | null>
       saveProject(text: string, currentPath: string | null, saveAs: boolean): Promise<string | null>
       writeAutosave(text: string): Promise<void>

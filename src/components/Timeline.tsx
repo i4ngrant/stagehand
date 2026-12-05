@@ -4,7 +4,8 @@ import { blade, SelKind, snapPoints, snapTime, updateAction, updateAudio, update
 import VoiceTools from './VoiceTools'
 import { Project, projectDuration } from '../state/project'
 
-const HEAD_W = 150
+// narrower track names on phones (must match .t-head in the CSS)
+const HEAD_W = typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches ? 96 : 150
 const SNAP_PX = 8
 
 export const formatTime = (sec: number) => {
@@ -99,7 +100,7 @@ export default function Timeline({ height }: { height: number }) {
   }
 
   useEffect(() => {
-    const move = (ev: MouseEvent) => {
+    const move = (ev: PointerEvent) => {
       const { ed, pps, snap } = latest.current
       if (scrubbing.current) { ed.setTime(timeAt(ev.clientX)); return }
       const g = grab.current
@@ -151,12 +152,13 @@ export default function Timeline({ height }: { height: number }) {
       scrubbing.current = false
       if (grab.current) { grab.current = null; latest.current.ed.endGesture() }
     }
-    window.addEventListener('mousemove', move)
-    window.addEventListener('mouseup', up)
-    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
   }, [])
 
-  const startGrab = (ev: React.MouseEvent, kind: SelKind, id: string, mode: Mode) => {
+  const startGrab = (ev: React.PointerEvent, kind: SelKind, id: string, mode: Mode) => {
     if (ev.button !== 0) return
     ev.stopPropagation()
     const timed = kind === 'window' || kind === 'audio'
@@ -232,12 +234,12 @@ export default function Timeline({ height }: { height: number }) {
       key={id}
       className={`block ${cls}${isSel(kind, id) ? ' selected' : ''} tool-${tool}`}
       style={{ left: start * pps, width: Math.max(6, (end - start) * pps) }}
-      onMouseDown={(e) => startGrab(e, kind, id, 'move')}
+      onPointerDown={(e) => startGrab(e, kind, id, 'move')}
       title={`${label}  ${formatTime(start)} → ${formatTime(end)}`}
     >
-      {trimStart && <div className="trim left" onMouseDown={(e) => startGrab(e, kind, id, 'start')} />}
+      {trimStart && <div className="trim left" onPointerDown={(e) => startGrab(e, kind, id, 'start')} />}
       <span className="block-label">{label}</span>
-      <div className="trim right" onMouseDown={(e) => startGrab(e, kind, id, 'end')} />
+      <div className="trim right" onPointerDown={(e) => startGrab(e, kind, id, 'end')} />
     </div>
   )
 
@@ -276,7 +278,7 @@ export default function Timeline({ height }: { height: number }) {
           <div className="t-row ruler-row">
             <div className="t-head" />
             <div className="t-lane ruler" style={{ width: contentW }}
-              onMouseDown={(e) => { scrubbing.current = true; ed.setPlaying(false); ed.setTime(timeAt(e.clientX)) }}>
+              onPointerDown={(e) => { scrubbing.current = true; ed.setPlaying(false); ed.setTime(timeAt(e.clientX)) }}>
               {ticks.map((t) => (
                 <span key={t} className="tick" style={{ left: t * pps }}>{t % 1 === 0 ? `${t}s` : ''}</span>
               ))}
@@ -287,17 +289,17 @@ export default function Timeline({ height }: { height: number }) {
 
           <div className="t-row">
             <div className="t-head"><span className="glyph">◎</span> Camera</div>
-            <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+            <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
               {project.cameraKeys.map((k) => (
                 <div key={k.id} className={`diamond${isSel('key', k.id) ? ' selected' : ''}`} style={{ left: k.time * pps }}
-                  title={`${k.zoom.toFixed(2)}× at ${formatTime(k.time)}`} onMouseDown={(e) => startGrab(e, 'key', k.id, 'move')} />
+                  title={`${k.zoom.toFixed(2)}× at ${formatTime(k.time)}`} onPointerDown={(e) => startGrab(e, 'key', k.id, 'move')} />
               ))}
             </div>
           </div>
 
           <div className="t-row">
             <div className="t-head"><span className="glyph">➤</span> Cursor</div>
-            <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+            <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
               {project.cursor.actions.map((a) =>
                 block('action', a.id, a.time, a.time + a.duration,
                   a.kind === 'drag' ? `Drag ${winName(a.windowId)}` : a.kind === 'move' ? 'Move' : 'Click',
@@ -307,7 +309,7 @@ export default function Timeline({ height }: { height: number }) {
 
           <div className="t-row">
             <div className="t-head"><span className="glyph">⚙</span> Settings</div>
-            <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+            <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
               {project.settingChanges.map((c) =>
                 block('setting', c.id, c.time, c.time + c.duration, settingLabel(c.values), 'setting', false))}
             </div>
@@ -318,7 +320,7 @@ export default function Timeline({ height }: { height: number }) {
               <div className={`t-head${isSel('window', w.id) ? ' on' : ''}`} onClick={() => ed.select({ kind: 'window', id: w.id })}>
                 <span className="glyph">{w.content.type === 'note' ? '▤' : '▭'}</span> <span className="ellipsis">{w.title || 'Untitled'}</span>
               </div>
-              <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+              <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
                 {block('window', w.id, w.start, w.end, `${w.title || 'Window'}${(w.speed || 1) !== 1 ? `  ·  ${+(w.speed).toFixed(2)}×` : ''}`, w.content.type === 'note' ? 'note' : 'window')}
               </div>
             </div>
@@ -326,7 +328,7 @@ export default function Timeline({ height }: { height: number }) {
 
           <div className="t-row">
             <div className="t-head"><span className="glyph">❝</span> Subtitles</div>
-            <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+            <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
               {project.subtitles.map((s) => block('subtitle', s.id, s.start, s.end, s.text, 'subtitle'))}
             </div>
           </div>
@@ -336,7 +338,7 @@ export default function Timeline({ height }: { height: number }) {
               <div className={`t-head${isSel('audio', c.id) ? ' on' : ''}`} onClick={() => ed.select({ kind: 'audio', id: c.id })}>
                 <span className="glyph">♪</span> <span className="ellipsis">{mediaName(c.mediaId)}</span>
               </div>
-              <div className="t-lane" style={{ width: contentW }} onMouseDown={() => ed.select(null)}>
+              <div className="t-lane" style={{ width: contentW }} onPointerDown={() => ed.select(null)}>
                 {block('audio', c.id, c.start, c.start + c.duration, `${mediaName(c.mediaId)}${(c.speed || 1) !== 1 ? `  ·  ${+(c.speed).toFixed(2)}×` : ''}`, 'audio')}
               </div>
             </div>

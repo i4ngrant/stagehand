@@ -4,6 +4,7 @@ import { checkpoint, commit, History, initHistory, redo, replace, settle, undo }
 import { addAudioClip, addMediaWindow, removeSelection, Selection, updateWindow } from './state/edit'
 import { MediaLibrary } from './engine/media'
 import { renderProject } from './engine/export'
+import { restoreMedia } from './platform/web'
 import { Editor, EditorContext } from './editor'
 import TopBar from './components/TopBar'
 import MediaPool from './components/MediaPool'
@@ -29,7 +30,9 @@ export default function App() {
   const cancelRender = useRef(false)
   const [tour, setTour] = useState(false)
   const [keysOpen, setKeysOpen] = useState(false)
-  const [timelineH, setTimelineH] = useState(() => Number(localStorage.getItem('stagehand.timelineH')) || 280)
+  const phone = window.matchMedia('(max-width: 820px)').matches
+  const [timelineH, setTimelineH] = useState(() => (phone ? Math.round(window.innerHeight * 0.34) : Number(localStorage.getItem('stagehand.timelineH')) || 280))
+  const [sheet, setSheet] = useState<'media' | 'inspect' | null>(null)
   const resizing = useRef<{ y0: number; h0: number } | null>(null)
   const lastAutosave = useRef('')
   const library = useMemo(() => new MediaLibrary(), [])
@@ -42,7 +45,16 @@ export default function App() {
   const duration = projectDuration(project)
   const range = renderRange(project)
 
-  useEffect(() => library.sync(project.media), [library, project.media])
+  // the web version keeps media in the browser; bring it back before drawing
+  const [mediaTick, setMediaTick] = useState(0)
+  useEffect(() => {
+    if (window.stagehand?.platform !== 'web') return
+    restoreMedia(project.media.map((m) => m.path)).then((missing) => {
+      setMediaTick((n) => n + 1)
+      if (missing.length) notify(`${missing.length} media file${missing.length > 1 ? 's are' : ' is'} missing on this device. Import ${missing.length > 1 ? 'them' : 'it'} again.`)
+    })
+  }, [project.media]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => library.sync(project.media), [library, project.media, mediaTick])
 
   const notify = useCallback((msg: string) => {
     setToast(msg)
@@ -191,7 +203,19 @@ export default function App() {
     cancelRender.current = false
     const name = filePath ? filePath.split(/[\\/]/).pop()!.replace(/\.stagehand$/i, '') : project.name
     setRender({ phase: 'running', frame: 0, total: 1 })
-    const res = await renderProject(project, name, (r) => setRender({ phase: 'running', ...r }), () => cancelRender.current)
+    const progress = (r: { frame: number; total: number }) => setRender({ phase: 'running', ...r })
+    if (window.stagehand?.platform === 'web') {
+      const { renderProjectWeb } = await import('./engine/webExport')
+      const res = await renderProjectWeb(project, progress, () => cancelRender.current)
+      if (res.cancelled) setRender(null)
+      else if (res.ok) {
+        setRender({ phase: 'done', frame: 1, total: 1, blob: res.blob, name })
+        if (res.silent) notify("This browser can't encode audio, so the video has no sound. Updating iOS usually fixes this.")
+      }
+      else setRender({ phase: 'error', frame: 0, total: 1, error: res.error })
+      return
+    }
+    const res = await renderProject(project, name, progress, () => cancelRender.current)
     if (res.cancelled) setRender(null)
     else if (res.ok) setRender({ phase: 'done', frame: 1, total: 1, path: res.path })
     else setRender({ phase: 'error', frame: 0, total: 1, error: res.error })
@@ -229,7 +253,7 @@ export default function App() {
   }, [save, open, newFile, importFiles, selection, update, duration, project.canvas.fps, render, tour, keysOpen])
 
   useEffect(() => {
-    const move = (e: MouseEvent) => {
+    const move = (e: PointerEvent) => {
       const r = resizing.current
       if (!r) return
       setTimelineH(Math.min(window.innerHeight - 300, Math.max(150, r.h0 + r.y0 - e.clientY)))
@@ -240,9 +264,10 @@ export default function App() {
       document.body.classList.remove('resizing')
       setTimelineH((h) => { localStorage.setItem('stagehand.timelineH', String(h)); return h })
     }
-    window.addEventListener('mousemove', move)
-    window.addEventListener('mouseup', up)
-    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
   }, [])
 
   const name = filePath ? filePath.split(/[\\/]/).pop()!.replace(/\.stagehand$/i, '') : project.name
@@ -256,7 +281,7 @@ export default function App() {
 
   return (
     <EditorContext.Provider value={editor}>
-      <div className="app">
+      <div className={`app${sheet ? ` sheet-${sheet}` : ''}`}>
         <TopBar
           name={name}
           dirty={dirty}
@@ -269,6 +294,8 @@ export default function App() {
           onSave={() => save(false)}
           onRender={startRender}
           onHelp={() => setKeysOpen(true)}
+          sheet={sheet}
+          setSheet={setSheet}
           project={project}
         />
         <div className="workspace">
@@ -277,8 +304,9 @@ export default function App() {
           <Inspector />
         </div>
         <div className="resize-handle" title="Drag to resize the timeline"
-          onMouseDown={(e) => { resizing.current = { y0: e.clientY, h0: timelineH }; document.body.classList.add('resizing') }} />
+          onPointerDown={(e) => { resizing.current = { y0: e.clientY, h0: timelineH }; document.body.classList.add('resizing') }} />
         <Timeline height={timelineH} />
+        {sheet && <button className="sheet-done mobile-only" onClick={() => setSheet(null)}>Done</button>}
         {tour && <Tour onClose={() => setTour(false)} />}
         {keysOpen && <Shortcuts onClose={() => setKeysOpen(false)} onTour={() => { setKeysOpen(false); setTour(true) }} />}
         {toast && <div className="toast" onClick={() => setToast(null)}>{toast}</div>}

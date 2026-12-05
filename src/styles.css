@@ -193,3 +193,41 @@ kbd { font-family: 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; back
 .resize-handle { height: 5px; cursor: ns-resize; background: transparent; flex: none; margin-top: -3px; margin-bottom: -2px; position: relative; z-index: 5; }
 .resize-handle:hover, .resize-handle.dragging { background: var(--accent); }
 body.resizing, body.resizing * { cursor: ns-resize !important; user-select: none; }
+
+/* ---------- phones ---------- */
+.mobile-only { display: none; }
+.stage-canvas, .block, .diamond, .ruler, .trim, .resize-handle { touch-action: none; }
+html.web body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+html.web input, html.web textarea { -webkit-user-select: text; user-select: text; }
+
+@media (max-width: 820px) {
+  .mobile-only { display: inline-flex; }
+  :root { font-size: 13.5px; }
+  .app { height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .topbar { flex-wrap: wrap; gap: 6px; padding: max(6px, env(safe-area-inset-top)) 8px 6px; }
+  .topbar .project-name, .topbar .save-state, .topbar .small { display: none; }
+  .topbar button { padding: 6px 10px; }
+  .brand { font-size: 0; gap: 0; }
+  .brand .logo { font-size: 18px; }
+  .workspace { grid-template-columns: 1fr; }
+  .panel.left, .panel.right { display: none; position: fixed; left: 0; right: 0; bottom: 0; height: 62dvh; z-index: 25;
+    border: 1px solid var(--line); border-radius: 14px 14px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,0.55); padding-bottom: 60px; }
+  .app.sheet-media .panel.left, .app.sheet-inspect .panel.right { display: block; }
+  .sheet-done { position: fixed; right: 12px; bottom: calc(62dvh - 44px); z-index: 26; background: var(--accent); color: var(--accent-ink); border: none; font-weight: 600; }
+  .stage-area { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto; }
+  .stage-tools { grid-row: 1; grid-column: 1; flex-direction: row; padding: 6px 8px 0; overflow-x: auto; }
+  .stage-box { grid-row: 2; grid-column: 1; }
+  .tool { flex-direction: row; width: auto; padding: 6px 10px; gap: 6px; }
+  .tool span { font-size: 12px; }
+  .stage-controls { padding: 4px 8px; }
+  .timeline-tools { overflow-x: auto; gap: 8px; padding: 4px 8px; }
+  .timeline-tools > * { flex: none; }
+  .timeline-tools .muted.small { display: none; }
+  .t-head { width: 96px; padding: 0 6px; font-size: 12px; }
+  .t-row { height: 40px; }
+  .resize-handle { height: 12px; margin: -6px 0; }
+  .modal, .wide-modal { width: calc(100vw - 24px); max-height: 85dvh; overflow-y: auto; }
+  .toast { bottom: 40dvh; }
+  .tour-card { width: calc(100vw - 24px) !important; left: 12px !important; }
+  .media-tile .tile-actions { display: flex; }
+}

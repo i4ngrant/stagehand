@@ -7,7 +7,7 @@ import { addCameraKey, addClick, addMediaWindow, addMove, addNoteWindow, updateA
 import { MEDIA_DRAG_TYPE } from './MediaPool'
 import { formatTime } from './Timeline'
 
-const MARGIN = 40
+const MARGIN = typeof window !== 'undefined' && window.innerWidth < 820 ? 8 : 40
 const HANDLE_PX = 9
 
 type Drag =
@@ -100,7 +100,7 @@ export default function Stage({ loop, setLoop }: { loop: boolean; setLoop(v: boo
     return { x: (px - m.e) / m.a, y: (py - m.f) / m.a, pxPerUnit: m.a / scale }
   }
 
-  const onMouseDown = (ev: React.MouseEvent) => {
+  const onMouseDown = (ev: React.PointerEvent) => {
     if (ev.button !== 0) return
     const pt = toCanvas(ev.clientX, ev.clientY)
     const t = targetOf()
@@ -117,7 +117,7 @@ export default function Stage({ loop, setLoop }: { loop: boolean; setLoop(v: boo
   }
 
   useEffect(() => {
-    const move = (ev: MouseEvent) => {
+    const move = (ev: PointerEvent) => {
       const d = drag.current
       if (!d) return
       const pt = toCanvas(ev.clientX, ev.clientY)
@@ -132,9 +132,10 @@ export default function Stage({ loop, setLoop }: { loop: boolean; setLoop(v: boo
       drag.current = null
       latest.current.endGesture()
     }
-    window.addEventListener('mousemove', move)
-    window.addEventListener('mouseup', up)
-    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up) }
   }, [])
 
   const onDrop = (ev: React.DragEvent) => {
@@ -172,7 +173,7 @@ export default function Stage({ loop, setLoop }: { loop: boolean; setLoop(v: boo
         <button className="tool" title="Add a camera keyframe at the playhead" onClick={() => add(addCameraKey, 'key')}>◎<span>Cam key</span></button>
       </div>
       <div className="stage-box" ref={boxRef} onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-        <canvas ref={canvasRef} className="stage-canvas" style={{ width: cssW, height: cssH }} onMouseDown={onMouseDown} />
+        <canvas ref={canvasRef} className="stage-canvas" style={{ width: cssW, height: cssH }} onPointerDown={onMouseDown} />
       </div>
       {dragHint && (
         <div className="stage-hint">

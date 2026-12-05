@@ -4,6 +4,14 @@ import { MediaItem, Project } from '../state/project'
 import { Scene } from './evaluate'
 import { Sources } from './draw'
 
+import { isWebPath, webUrl } from '../platform/urls'
+
+/** A URL the page can load this media from (a local file on desktop, a stored blob on the web). */
+export function mediaUrl(p: string): string {
+  if (isWebPath(p)) return webUrl(p) ?? ''
+  return fileUrl(p)
+}
+
 export function fileUrl(p: string): string {
   const norm = p.replace(/\\/g, '/')
   return encodeURI(`file://${norm.startsWith('/') ? '' : '/'}${norm}`).replace(/#/g, '%23').replace(/\?/g, '%3F')
@@ -38,7 +46,9 @@ export class MediaLibrary implements Sources {
         el.preload = 'auto'
         if (el instanceof HTMLVideoElement) el.playsInline = true
       }
-      el.src = fileUrl(m.path)
+      const url = mediaUrl(m.path)
+      if (!url) continue // not restored yet; picked up on a later sync
+      el.src = url
       this.els.set(m.id, el)
     }
   }

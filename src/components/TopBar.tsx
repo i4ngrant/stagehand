@@ -12,6 +12,8 @@ interface Props {
   onSave(): void
   onRender(): void
   onHelp(): void
+  sheet: 'media' | 'inspect' | null
+  setSheet(s: 'media' | 'inspect' | null): void
   project: Project
 }
 
@@ -37,6 +39,8 @@ export default function TopBar(p: Props) {
       <span className={p.dirty ? 'save-state unsaved' : 'save-state'}>{p.dirty ? '● Unsaved' : '● Saved'}</span>
       <div className="spacer" />
       <span className="muted small">{preset ? preset.label : `Custom ${width}×${height}`}</span>
+      <button className={`mobile-only${p.sheet === 'media' ? ' on' : ''}`} onClick={() => p.setSheet(p.sheet === 'media' ? null : 'media')}>Media</button>
+      <button className={`mobile-only${p.sheet === 'inspect' ? ' on' : ''}`} onClick={() => p.setSheet(p.sheet === 'inspect' ? null : 'inspect')}>Edit</button>
       <button className="icon" title="Shortcuts and tour (?)" onClick={p.onHelp}>?</button>
       <button className="primary" onClick={p.onRender} title="Render to MP4">Render</button>
     </header>
