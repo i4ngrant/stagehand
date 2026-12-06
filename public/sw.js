@@ -1,5 +1,5 @@
 // Offline support for the web app: keep a copy of the app files, refresh them when online.
-const CACHE = 'stagehand-v1'
+const CACHE = 'stagehand-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png'])))
